@@ -592,6 +592,7 @@ struct aw88261 {
 	int frcset_en;
 	unsigned int mute_st;
 	unsigned int amppd_st;
+	unsigned int sysclk;
 
 	unsigned int sr_value;
 	unsigned int cco_mux_value;
