@@ -12,6 +12,7 @@
 #include <linux/platform_device.h>
 #include <linux/seq_file.h>
 #include <linux/cleanup.h>
+#include <linux/delay.h>
 
 #include <linux/pinctrl/pinconf-generic.h>
 #include <linux/pinctrl/pinconf.h>
@@ -505,6 +506,9 @@ int lpi_pinctrl_probe(struct platform_device *pdev)
 	const struct lpi_pinctrl_variant_data *data;
 	struct device *dev = &pdev->dev;
 	struct lpi_pinctrl *pctrl;
+	struct clk_bulk_data *clks;
+	int clk_enable_retries = 10;
+	int num_clks;
 	int ret;
 
 	pctrl = devm_kzalloc_obj(dev, *pctrl);
@@ -534,6 +538,22 @@ int lpi_pinctrl_probe(struct platform_device *pdev)
 			return dev_err_probe(dev, PTR_ERR(pctrl->slew_base),
 					     "Slew resource not provided\n");
 	}
+
+	num_clks = clk_bulk_get_all(dev, &clks);
+	if (num_clks < 0)
+		return dev_err_probe(dev, num_clks, "Can't get clocks\n");
+
+	while (clk_enable_retries--) {
+		ret = clk_bulk_prepare_enable(num_clks, clks);
+		if (!ret)
+			break;
+		msleep(100);
+	}
+	if (!ret)
+		clk_bulk_disable_unprepare(num_clks, clks);
+	clk_bulk_put_all(num_clks, clks);
+	if (ret)
+		return dev_err_probe(dev, ret, "Can't enable clocks\n");
 
 	ret = devm_pm_clk_create(dev);
 	if (ret)
