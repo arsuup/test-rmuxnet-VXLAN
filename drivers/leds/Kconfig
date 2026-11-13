@@ -902,6 +902,17 @@ config LEDS_POWERNV
 	  To compile this driver as a module, choose 'm' here: the module
 	  will be called leds-powernv.
 
+config LEDS_PS4
+	tristate "LED support for the PS4 front panel"
+	depends on LEDS_CLASS
+	depends on X86_PS4 || COMPILE_TEST
+	default X86_PS4
+	help
+	  This option enables the front panel LED of the PS4 Aeolia, Belize
+	  and Baikal southbridges.
+	  To compile this driver as a module, choose 'm' here: the module
+	  will be called leds-ps4.
+
 config LEDS_SYSCON
 	bool "LED support for LEDs on system controllers"
 	depends on LEDS_CLASS=y

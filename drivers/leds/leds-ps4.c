@@ -5,8 +5,10 @@
 #include <linux/platform_device.h>
 #include <linux/string.h>
 #include <asm/ps4.h>
-#include "ps4sb.h"
-#include "ps4-led.h"
+
+#define PS4_LED_ICC_MAJOR       0x09
+#define PS4_LED_ICC_MINOR       0x20
+#define PS4_LED_PAYLOAD_LEN     35
 
 static const u8 led_off[] = {
 	0x03, 0x01, 0x00, 0x00, 0x10, 0x01, 0x02, 0x00,
@@ -301,46 +303,9 @@ static struct platform_driver ps4_led_driver = {
 		.name = "ps4-led",
 	},
 };
-
-static struct platform_device *ps4_led_pdev;
-
-static int __init ps4_led_init(void)
-{
-	int ret;
-
-	ret = platform_driver_register(&ps4_led_driver);
-	if (ret) {
-		pr_err("ps4-led: failed to register platform driver: %d\n",
-		       ret);
-		return ret;
-	}
-
-	ps4_led_pdev = platform_device_register_simple("ps4-led", -1,
-						       NULL, 0);
-	if (IS_ERR(ps4_led_pdev)) {
-		ret = PTR_ERR(ps4_led_pdev);
-		pr_err("ps4-led: failed to register platform device: %d\n",
-		       ret);
-		platform_driver_unregister(&ps4_led_driver);
-		ps4_led_pdev = NULL;
-		return ret;
-	}
-
-	return 0;
-}
-
-static void __exit ps4_led_exit(void)
-{
-	if (ps4_led_pdev)
-		platform_device_unregister(ps4_led_pdev);
-
-	platform_driver_unregister(&ps4_led_driver);
-}
-
-module_init(ps4_led_init);
-module_exit(ps4_led_exit);
+module_platform_driver(ps4_led_driver);
 
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Armandas Kvietkus <armandas.kvietkus@proton.me>");
-MODULE_DESCRIPTION("PS4 Aeolia front panel LED driver");
+MODULE_DESCRIPTION("PS4 southbridge front panel LED driver");
 MODULE_ALIAS("platform:ps4-led");
