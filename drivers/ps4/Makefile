@@ -8,7 +8,6 @@ obj-y += sb-aeolia.o \
     sb-icc.o \
     sb-icc-pwrbutton.o \
     sb-icc-i2c.o
-obj-$(CONFIG_RTC_CLASS) += sb-rtc.o
 obj-y += ps4-led.o
 obj-y += ps4-fan.o
 obj-y += ps4-buzzer.o
