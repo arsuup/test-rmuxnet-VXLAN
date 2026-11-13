@@ -10,6 +10,11 @@
 #define PS4_LED_ICC_MINOR       0x20
 #define PS4_LED_PAYLOAD_LEN     35
 
+static const u8 led_solid_orange_off[] = {
+	0x01, 0x01, 0x00, 0x00, 0x12, 0x01, 0x02, 0x00,
+	0x05, 0x03, 0x00
+};
+
 static const u8 led_off[] = {
 	0x03, 0x01, 0x00, 0x00, 0x10, 0x01, 0x02, 0x00,
 	0x02, 0x01, 0x00, 0x11, 0x01, 0x02, 0x00, 0x02,
@@ -277,6 +282,14 @@ static int ps4_led_probe(struct platform_device *pdev)
 			return ret;
 		}
 	}
+
+	memset(reply, 0, sizeof(reply));
+	ret = ps4sb_icc_cmd(PS4_LED_ICC_MAJOR, PS4_LED_ICC_MINOR,
+			    led_solid_orange_off, sizeof(led_solid_orange_off),
+			    reply, sizeof(reply));
+	if (ret < 0 || reply[0] != 0 || reply[1] != 0)
+		dev_warn(&pdev->dev, "solid orange clear failed: ret=%d reply=[%02x %02x]\n",
+			 ret, reply[0], reply[1]);
 
 	boot_payload = ps4_is_baikal() ? led_violet_blue : led_purple;
 
