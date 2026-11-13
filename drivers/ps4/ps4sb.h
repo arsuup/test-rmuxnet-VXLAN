@@ -87,7 +87,6 @@ struct ps4sb_icc_dev {
 	wait_queue_head_t wq;
 
 	struct i2c_adapter i2c;
-	struct input_dev *pwrbutton_dev;
 };
 
 struct ps4sb_dev {
@@ -247,9 +246,6 @@ void ps4sb_icc_resume(struct ps4sb_dev *sc);
 #endif
 int icc_i2c_init(struct ps4sb_dev *sc);
 void icc_i2c_remove(struct ps4sb_dev *sc);
-int icc_pwrbutton_init(struct ps4sb_dev *sc);
-void icc_pwrbutton_remove(struct ps4sb_dev *sc);
-void icc_pwrbutton_trigger(struct ps4sb_dev *sc, int state);
 
 enum aeolia_func_id {
 	AEOLIA_FUNC_ID_ACPI = 0,

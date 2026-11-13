@@ -12,6 +12,10 @@
 
 #include <linux/irqdomain.h>
 #include <linux/pci.h>
+#include <linux/notifier.h>
+
+#define PS4SB_ICC_EVENT_POWER_PRESS	0x088010
+#define PS4SB_ICC_EVENT_POWER_RELEASE	0x088011
 
 #ifdef CONFIG_X86_PS4
 
@@ -60,6 +64,8 @@ extern int ps4sb_icc_cmd(u8 major, u16 minor, const void *data,
 extern int ps4sb_icc_register_event_handler(u8 major, ps4sb_icc_event_fn fn,
 					    void *ctx);
 extern void ps4sb_icc_unregister_event_handler(u8 major);
+extern int ps4sb_icc_notifier_register(struct notifier_block *nb);
+extern int ps4sb_icc_notifier_unregister(struct notifier_block *nb);
 
 
 #else
@@ -83,6 +89,14 @@ static inline bool ps4_is_baikal(void)
 }
 static inline int ps4sb_icc_cmd(u8 major, u16 minor, const void *data,
 				u16 length, void *reply, u16 reply_length)
+{
+	return -ENODEV;
+}
+static inline int ps4sb_icc_notifier_register(struct notifier_block *nb)
+{
+	return -ENODEV;
+}
+static inline int ps4sb_icc_notifier_unregister(struct notifier_block *nb)
 {
 	return -ENODEV;
 }

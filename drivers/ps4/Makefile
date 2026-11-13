@@ -6,7 +6,6 @@ obj-y += sb-aeolia.o \
     sb-baikal.o \
     sb-uart.o \
     sb-icc.o \
-    sb-icc-pwrbutton.o \
     sb-icc-i2c.o
 obj-y += ps4-led.o
 obj-y += ps4-fan.o
