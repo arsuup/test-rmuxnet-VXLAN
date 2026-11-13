@@ -31,6 +31,7 @@
 #include <linux/libata.h>
 #include <linux/ahci-remap.h>
 #include <linux/io-64-nonatomic-lo-hi.h>
+#include <linux/phy/phy.h>
 #include "ahci.h"
 
 #ifdef CONFIG_X86_PS4
@@ -2922,6 +2923,46 @@ static int ahci_validate_bar_size(struct pci_dev *pdev, int bar,
 }
 
 #ifdef CONFIG_X86_PS4
+static void ahci_ps4_phy_exit(void *phy)
+{
+	phy_exit(phy);
+}
+
+static int ahci_ps4_phy_init(struct device *dev, struct ahci_host_priv *hpriv)
+{
+	struct phy *phy;
+	int rc;
+
+	phy = devm_phy_get(dev, "sata");
+	if (IS_ERR(phy))
+		return PTR_ERR(phy);
+
+	rc = phy_init(phy);
+	if (rc)
+		return rc;
+
+	hpriv->plat_data = phy;
+	return devm_add_action_or_reset(dev, ahci_ps4_phy_exit, phy);
+}
+
+static int ahci_ps4_hardreset(struct ata_link *link, unsigned int *class,
+			      unsigned long deadline)
+{
+	struct ahci_host_priv *hpriv = link->ap->host->private_data;
+	int rc;
+
+	rc = phy_reset(hpriv->plat_data);
+	if (rc)
+		return rc;
+
+	return ahci_ops.reset.hardreset(link, class, deadline);
+}
+
+static struct ata_port_operations ahci_ps4_ops = {
+	.inherits		= &ahci_ops,
+	.reset.hardreset	= ahci_ps4_hardreset,
+};
+
 static bool ahci_baikal_shared_phy_seeded(struct pci_dev *pdev)
 {
 	struct pci_dev *xhci;
@@ -3078,13 +3119,20 @@ static int ahci_init_one(struct pci_dev *pdev, const struct pci_device_id *ent)
 	if (pdev->vendor == PCI_VENDOR_ID_SONY &&
 	    pdev->device == PCI_DEVICE_ID_SONY_BAIKAL_AHCI) {
 		if (!ahci_baikal_shared_phy_seeded(pdev)) {
-			rc = baikal_sata_phy_init(pdev, hpriv->mmio);
+			rc = ahci_ps4_phy_init(dev, hpriv);
 			if (rc)
 				goto err_rm_sysfs_file;
 		} else {
 			dev_dbg(&pdev->dev,
 				"Baikal xHCI sibling already initialized SATA PHY\n");
 		}
+	} else if (pdev->vendor == PCI_VENDOR_ID_SONY &&
+		   (pdev->device == PCI_DEVICE_ID_SONY_AEOLIA_AHCI ||
+		    pdev->device == PCI_DEVICE_ID_SONY_BELIZE_AHCI)) {
+		rc = ahci_ps4_phy_init(dev, hpriv);
+		if (rc)
+			goto err_rm_sysfs_file;
+		pi.port_ops = &ahci_ps4_ops;
 	}
 #endif
 
@@ -3263,249 +3311,6 @@ static void ahci_remove_one(struct pci_dev *pdev)
 	#endif
 }
 
-#ifdef CONFIG_X86_PS4
-void ps4sb_sata_phy_init(struct device *dev, struct ahci_controller *ctlr)
-{
-	int i;
-	u32 v;
-	u32 v2;
-	bool is_phy_gen_3;
-	unsigned int trace_length;
-
-  	dev_info(dev, "Belize SATA PHY init\n");
-
-	for (i = 0; i < 100; i++) {
-		udelay(10000);
-	}
-
- 	//step 1
-  	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x81);
-
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffffff00) | 1);
-
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0xa5);
-
-	//step 2
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-
-	if (ctlr->dev_id == 0x90ca104d || ctlr->dev_id == 0x909f104d || ctlr->dev_id == 0x90d9104d) {
-		is_phy_gen_3 = false;
-		ps4sb_ahci_write(ctlr->r_mem, 0x17c, v & 0xfffff3ff);
-	} else {
-		u32 v2 = ps4sb_ahci_read(ctlr->r_mem, 0);
-	  	if ((v2 & 0xf00000) != 0x300000) {
-	    		ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xfffff3ff) | 0x400);
-	    		is_phy_gen_3 = false;
-	  	} else {
-	    		 dev_info(dev,"PHY SET GEN3\n");
-	    		 ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xfffff3ff) | 0x800);
-	    		 is_phy_gen_3 = true;
-	  	}
-	}
-
-	//--- step 3 ---
-	if (ctlr->trace_len == 0) {
-	  	trace_length = 6;
-	} else {
-	  	trace_length = ctlr->trace_len & 0x1f;
-	  	if (trace_length >= 0x13) {
-	    		trace_length = 6;
-	  	}
-	}
-
-	dev_info(dev,"Belize SATA PHY Trace length : %d\n",trace_length);
-
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0xa3);
-
-	//--- step 4 ---
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xfffff3ff) | 0x800);
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0xd0);
-
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xfffff800) | 0x441);
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0xe1);
-
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffffff8f) | 0x60);
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0xd0);
-
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffff3fff) | 0x8000);
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0xf1);
-
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xfffff3ff) | 0x400);
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x48);
-
-	//--- step 5 ---
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, 0x62d8);
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0xe);
-
-	//--- step 6 ---
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, v & 0xffffdfff);
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x8d);
-
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, v | 1);
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x8f);
-
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, v | 1);
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x91);
-
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, v | 1);
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x8d);
-
-	//--- step 7 ---
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	if (trace_length >= 0xe) {
-		ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffffffc1) | 0x28);
-	} else {
-		if (trace_length < 0xb) {
-	    		ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffffffc1) | 8);
-	  	} else {
-	    		ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffffffc1) | 0x10);
-	  	}
-	}
-
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x8f);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffffffc1) | 0x12);
-
-	//--- step 8 ---
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x91);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	if (trace_length < 5) {
-		ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffffffc1) | 0x24);
-	} else {
-	  	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffffffc1) | 0x2a);
-	}
-
-	//--- step 9 ---
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0xff);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, 1);
-
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x97);
-
-	//--- step 10 ---
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	if (is_phy_gen_3) {
-		ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffffff80) | 0xd3);
-	} else {
-	  	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffffff80) | 0xee);
-	}
-
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x95);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffffff00) | 0xee);
-
-	//--- step 11 ---
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0xff);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, 0);
-
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x8d);
-
-	//--- step 12 ---
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	if (trace_length < 0xe) {
-		ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xfffff87f) | 0x900);
-	} else {
-		ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xfffff87f) | 0xe00);
-	}
-
-	//--- step 13 ---
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x8f);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xfffff07f) | 0x900);
-
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x91);
-
-	//--- step 14 ---
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	if (is_phy_gen_3) {
-		ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xfffff87f) | 0xd00);
-	} else {
-		ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xfffff87f) | 0xe80);
-	}
-
-	//--- step 15 ---
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 200);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, v & 0xffffefff);
-
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 10);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, v & 0xffffefff);
-
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x82);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, v | 0x1000);
-
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0xc9);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, v | 0x1000);
-
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x84);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffffffc0) | 0xc);
-
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x8d);
-
-	//--- step 16 ---
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	v = v & 0xffff0fff;
-	if (trace_length < 0xe) {
-		ps4sb_ahci_write(ctlr->r_mem, 0x17c, v | 0x8000);
-	} else {
-		ps4sb_ahci_write(ctlr->r_mem, 0x17c, v);
-	}
-
-	//--- step 17 ---
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0x8f);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-	ps4sb_ahci_write(ctlr->r_mem, 0x17c, (v & 0xffff0fff) | 0x8000);
-
-	//--- step 18 ---
-	ps4sb_ahci_write(ctlr->r_mem, 0xa0, 0);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0xa4);
-	ps4sb_ahci_write(ctlr->r_mem, 0xa4, v | 0x40);
-
-	//--- step 19 ---
-	if (ctlr->dev_id != 0x909f104d && ctlr->dev_id != 0x90ca104d && ctlr->dev_id != 0x90d9104d) {
-		v2 = 0x73000000;
-	} else {
-		v2 = 0x30000000;
-	}
-
-	//--- step 20 ---
-	ps4sb_ahci_write(ctlr->r_mem, 0xa0, 4);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0xa4);
-	ps4sb_ahci_write(ctlr->r_mem, 0xa4, (v & 0x88ffffff) | v2);
-
-	//--- step 21 ---
-	v = ps4sb_ahci_read(ctlr->r_mem, 0xa4);
-
-	//--- step 22 ---
-	for (i = 0; i < 100; i++) {
-		udelay(10000);
-	}
-
-	//--- step 23 ---
-	ps4sb_ahci_write(ctlr->r_mem, 0x178, 0xf9);
-	v = ps4sb_ahci_read(ctlr->r_mem, 0x17c);
-
-	if (is_phy_gen_3) {
-		dev_info(dev,"Align 90=0x%02x\n",v & 0x7f);
-	}
-	//done!
-}
-
-EXPORT_SYMBOL_GPL(ps4sb_sata_phy_init);
-#endif
 
 module_pci_driver(ahci_pci_driver);
 

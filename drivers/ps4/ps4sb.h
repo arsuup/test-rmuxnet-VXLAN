@@ -4,6 +4,8 @@
 #include <linux/io.h>
 #include <linux/pci.h>
 #include <linux/i2c.h>
+#include <linux/platform_device.h>
+#include <linux/platform_data/phy-ps4-sata.h>
 #include <asm/ps4.h>
 
 struct ps4sb_msi_domain_ctx;
@@ -100,6 +102,8 @@ struct ps4sb_dev {
 	int irq_map[100];
 	int serial_line[2];
 	struct ps4sb_icc_dev icc;
+	struct platform_device *sata_phy[2];
+	struct pci_dev *sata_consumer[2];
 };
 
 #define BUF_FULL 0x7f0
@@ -128,6 +132,53 @@ struct ps4sb_dev {
 static inline void __iomem *ps4sb_bar(struct ps4sb_dev *sc, unsigned int bar)
 {
 	return bar == 2 ? sc->bar2 : sc->bar4;
+}
+
+static inline void ps4sb_sata_phy_add(struct ps4sb_dev *sc, unsigned int func,
+				      int bar, enum ps4_sata_phy_type type)
+{
+	struct ps4_sata_phy_pdata pd = {
+		.type	= type,
+		.bar	= bar,
+		.glue	= type == PS4_SATA_PHY_AEOLIA ? sc->bar4 : sc->bar2,
+		.chipid	= sc->bar4,
+	};
+	struct platform_device *phy;
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(sc->sata_phy) && sc->sata_phy[i]; i++)
+		;
+	if (i == ARRAY_SIZE(sc->sata_phy))
+		return;
+
+	pd.consumer = pci_get_slot(sc->pdev->bus, (sc->pdev->devfn & ~7) | func);
+	if (!pd.consumer)
+		return;
+
+	phy = platform_device_register_data(&sc->pdev->dev, "ps4-sata-phy",
+					    PLATFORM_DEVID_AUTO, &pd, sizeof(pd));
+	if (IS_ERR(phy)) {
+		dev_err(&sc->pdev->dev, "sata phy for %s not registered: %ld\n",
+			pci_name(pd.consumer), PTR_ERR(phy));
+		pci_dev_put(pd.consumer);
+		return;
+	}
+	sc->sata_phy[i] = phy;
+	sc->sata_consumer[i] = pd.consumer;
+}
+
+static inline void ps4sb_sata_phy_remove(struct ps4sb_dev *sc)
+{
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(sc->sata_phy); i++) {
+		if (!sc->sata_phy[i])
+			continue;
+		platform_device_unregister(sc->sata_phy[i]);
+		pci_dev_put(sc->sata_consumer[i]);
+		sc->sata_phy[i] = NULL;
+		sc->sata_consumer[i] = NULL;
+	}
 }
 
 static inline int ps4sb_irqnum(struct ps4sb_dev *sc, int index)
@@ -395,6 +446,5 @@ static inline void pci_pm_stop_all(struct pci_dev *dev)
 }
 
 int baikal_is_compatible_device(struct pci_dev *dev);
-int baikal_sata_phy_init(struct pci_dev *pdev, void __iomem *ahci_mmio);
 
 #endif

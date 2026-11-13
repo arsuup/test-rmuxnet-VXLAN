@@ -46,6 +46,7 @@ obj-$(CONFIG_GENERIC_PHY)		+= allwinner/	\
 					   rockchip/	\
 					   samsung/	\
 					   socionext/	\
+					   sony/	\
 					   sophgo/	\
 					   spacemit/	\
 					   st/		\
