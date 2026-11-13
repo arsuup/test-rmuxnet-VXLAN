@@ -13,6 +13,7 @@
 #include <linux/module.h>
 #include <linux/acpi.h>
 #include <linux/delay.h>
+#include <linux/phy/phy.h>
 #include <asm/ps4.h>
 #include "xhci-aeolia.h"
 #include "../../ps4/ps4sb.h"
@@ -202,11 +203,27 @@ static struct scsi_host_template ahci_sht = {
 	AHCI_SHT(DRV_NAME),
 };
 
+static int ahci_ps4_hardreset(struct ata_link *link, unsigned int *class,
+			      unsigned long deadline)
+{
+	struct ahci_host_priv *hpriv = link->ap->host->private_data;
+	int rc;
+
+	rc = phy_reset(hpriv->plat_data);
+	if (rc)
+		return rc;
+
+	return ahci_ops.reset.hardreset(link, class, deadline);
+}
+
+static struct ata_port_operations ahci_ps4_ops = {
+	.inherits		= &ahci_ops,
+	.reset.hardreset	= ahci_ps4_hardreset,
+};
+
 static bool bus_master;
 static int ahci_init_one(struct pci_dev *pdev)
 {
-	struct f_resource* r_mem;
-	struct ahci_controller* ctlr;
 	struct aeolia_xhci *axhci = pci_get_drvdata(pdev);
 	struct ata_port_info pi = ahci_port_info;
 	const struct ata_port_info *ppi[] = { &pi, NULL };
@@ -217,6 +234,7 @@ static int ahci_init_one(struct pci_dev *pdev)
 	resource_size_t		rsrc_start;
 	resource_size_t		rsrc_len;
 	bool baikal = xhci_aeolia_is_baikal(pdev);
+	struct phy *phy;
 
 	if (!baikal && pdev->device != PCI_DEVICE_ID_SONY_BELIZE_XHCI)
 		return 0;
@@ -258,27 +276,17 @@ static int ahci_init_one(struct pci_dev *pdev)
 		goto release_mem_region;
 	}
 
-	if (baikal) {
-		rc = baikal_sata_phy_init(pdev, hpriv->mmio);
-		if (rc)
-			goto unmap_registers;
-	} else {
-		r_mem = kzalloc(sizeof(*r_mem), GFP_KERNEL);
-		if (r_mem) {
-			r_mem->r_bustag = 1;
-			r_mem->r_bushandle = hpriv->mmio;
-
-			ctlr = kzalloc(sizeof(*ctlr), GFP_KERNEL);
-			if (ctlr) {
-				ctlr->r_mem = r_mem;
-				ctlr->dev_id = 0;
-				ctlr->trace_len = 6;
-				ps4sb_sata_phy_init(&pdev->dev, ctlr);
-				kfree(ctlr);
-			}
-			kfree(r_mem);
-		}
+	phy = devm_phy_get(&pdev->dev, "sata");
+	if (IS_ERR(phy)) {
+		rc = PTR_ERR(phy);
+		goto unmap_registers;
 	}
+	rc = phy_init(phy);
+	if (rc)
+		goto unmap_registers;
+	hpriv->plat_data = phy;
+	if (!baikal)
+		pi.port_ops = &ahci_ps4_ops;
 	device_wakeup_enable(&pdev->dev);
 
 	/* save initial config */
@@ -452,7 +460,8 @@ static int xhci_aeolia_probe(struct pci_dev *dev, const struct pci_device_id *id
 	    xhci_aeolia_is_baikal(dev)) {
 		retval = ahci_init_one(dev);
 		dev_dbg(&dev->dev, "ahci_init_one returned %d", retval);
-		if (retval && xhci_aeolia_is_baikal(dev))
+		if (retval && (xhci_aeolia_is_baikal(dev) ||
+			       retval == -EPROBE_DEFER))
 			goto free_irqs;
 		if (!retval)
 			ahci_started = true;
@@ -589,6 +598,17 @@ static int xhci_aeolia_resume(struct device *dev)
 	struct xhci_hcd	*xhci;
 	int retval;
 	struct pci_dev		*pdev = to_pci_dev(dev);
+
+	if (xhci_aeolia_is_baikal(pdev) && axhci->host) {
+		struct ahci_host_priv *hpriv = axhci->host->private_data;
+
+		if (hpriv->plat_data) {
+			phy_exit(hpriv->plat_data);
+			retval = phy_init(hpriv->plat_data);
+			if (retval)
+				dev_warn(dev, "SATA PHY re-init failed: %d\n", retval);
+		}
+	}
 
 	for (idx = 0; idx < NR_DEVICES; idx++) {
 		if (xhci_aeolia_skip_index(pdev, idx) || !axhci->hcd[idx])

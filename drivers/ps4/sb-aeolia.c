@@ -633,6 +633,11 @@ static int aeolia_probe(struct pci_dev *dev, const struct pci_device_id *id) {
 		goto remove_glue;
 	if (ps4sb_rtc_init(sc) < 0)
 		sc_err("rtc not registered\n");
+	if (dev->device == PCI_DEVICE_ID_SONY_BELIZE_PCIE) {
+		ps4sb_sata_phy_add(sc, AEOLIA_FUNC_ID_AHCI, 5, PS4_SATA_PHY_BELIZE);
+		ps4sb_sata_phy_add(sc, AEOLIA_FUNC_ID_XHCI, 2, PS4_SATA_PHY_BELIZE);
+	} else
+		ps4sb_sata_phy_add(sc, AEOLIA_FUNC_ID_AHCI, 5, PS4_SATA_PHY_AEOLIA);
 
 	WRITE_ONCE(ps4sb_initialized, true);
 	return 0;
@@ -657,6 +662,7 @@ static void aeolia_remove(struct pci_dev *dev) {
 	sc = pci_get_drvdata(dev);
 
 	WRITE_ONCE(ps4sb_initialized, false);
+	ps4sb_sata_phy_remove(sc);
 	ps4sb_icc_remove(sc);
 	ps4sb_uart_remove(sc);
 	aeolia_glue_remove(sc);

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config PHY_PS4_SATA
+	bool "PS4 southbridge SATA PHY driver"
+	depends on X86_PS4 || COMPILE_TEST
+	depends on PCI
+	select GENERIC_PHY
+	default X86_PS4
+	help
+	  Enable the SATA PHY on the PS4 Aeolia, Belize and Baikal
+	  southbridges.
+	  The AHCI and xHCI glue drivers of these southbridges need it to
+	  bring up the internal disk.
