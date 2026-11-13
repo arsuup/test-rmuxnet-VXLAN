@@ -155,14 +155,28 @@ void ps4sb_icc_unregister_event_handler(u8 major)
 }
 EXPORT_SYMBOL_GPL(ps4sb_icc_unregister_event_handler);
 
+static ATOMIC_NOTIFIER_HEAD(icc_notifier);
+
+int ps4sb_icc_notifier_register(struct notifier_block *nb)
+{
+	return atomic_notifier_chain_register(&icc_notifier, nb);
+}
+EXPORT_SYMBOL_GPL(ps4sb_icc_notifier_register);
+
+int ps4sb_icc_notifier_unregister(struct notifier_block *nb)
+{
+	return atomic_notifier_chain_unregister(&icc_notifier, nb);
+}
+EXPORT_SYMBOL_GPL(ps4sb_icc_notifier_unregister);
+
 static void handle_event(struct ps4sb_dev *sc, struct icc_message_hdr *msg)
 {
 	switch ((msg->major << 16) | msg->minor) {
-		case 0x088010:
-			icc_pwrbutton_trigger(sc, 1);
-			break;
-		case 0x088011:
-			icc_pwrbutton_trigger(sc, 0);
+		case PS4SB_ICC_EVENT_POWER_PRESS:
+		case PS4SB_ICC_EVENT_POWER_RELEASE:
+			atomic_notifier_call_chain(&icc_notifier,
+						   (msg->major << 16) | msg->minor,
+						   msg);
 			break;
 		default:
 			if (icc_event_queue(sc, msg))
@@ -653,9 +667,7 @@ int ps4sb_icc_init(struct ps4sb_dev *sc)
 	if (sc->family->icc_usb_power)
 		icc_usb_power_on();
 
-	ret = icc_pwrbutton_init(sc);
-	if (ret)
-		sc_err("icc: pwrbutton init failed: %d\n", ret);
+	ps4sb_child_add(sc, "ps4-pwrbutton", NULL, 0);
 
 	do_icc_init();
 	icc_sys_off = register_sys_off_handler(SYS_OFF_MODE_POWER_OFF,
@@ -745,7 +757,6 @@ void ps4sb_icc_remove(struct ps4sb_dev *sc)
 		unregister_sys_off_handler(icc_sys_off);
 		icc_sys_off = NULL;
 	}
-	icc_pwrbutton_remove(sc);
 	icc_i2c_remove(sc);
 	mutex_lock(&icc_mutex);
 	iowrite32(0, sc->icc.regs + ICC_REG_IRQ_MASK);
