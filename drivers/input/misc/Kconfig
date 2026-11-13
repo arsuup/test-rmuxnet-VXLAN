@@ -178,6 +178,17 @@ config INPUT_E3X0_BUTTON
 	  To compile this driver as a module, choose M here: the
 	  module will be called e3x0_button.
 
+config INPUT_PS4_BUZZER
+	tristate "PS4 southbridge buzzer"
+	depends on X86_PS4 || COMPILE_TEST
+	default X86_PS4
+	help
+	  Say Y here to drive the front panel buzzer of the PS4 Aeolia,
+	  Belize and Baikal southbridges through a sysfs beep attribute.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called ps4-buzzer.
+
 config INPUT_PS4_PWRBUTTON
 	tristate "PS4 southbridge power button"
 	depends on X86_PS4 || COMPILE_TEST

@@ -3,8 +3,11 @@
 #include <linux/module.h>
 #include <linux/platform_device.h>
 #include <linux/mutex.h>
-#include "ps4sb.h"
-#include "ps4-buzzer.h"
+#include <asm/ps4.h>
+
+#define PS4_BUZZER_ICC_MAJOR	0x09
+#define PS4_BUZZER_ICC_MINOR	0x00
+#define PS4_BUZZER_PAYLOAD_LEN	1
 
 static DEFINE_MUTEX(ps4_buzzer_lock);
 
@@ -62,41 +65,9 @@ static struct platform_driver ps4_buzzer_driver = {
 		.dev_groups	= ps4_buzzer_groups,
 	},
 };
-
-static struct platform_device *ps4_buzzer_pdev;
-
-static int __init ps4_buzzer_init(void)
-{
-	int ret;
-
-	ret = platform_driver_register(&ps4_buzzer_driver);
-	if (ret)
-		return ret;
-
-	ps4_buzzer_pdev = platform_device_register_simple("ps4-buzzer", -1,
-							  NULL, 0);
-	if (IS_ERR(ps4_buzzer_pdev)) {
-		ret = PTR_ERR(ps4_buzzer_pdev);
-		platform_driver_unregister(&ps4_buzzer_driver);
-		ps4_buzzer_pdev = NULL;
-		return ret;
-	}
-
-	return 0;
-}
-
-static void __exit ps4_buzzer_exit(void)
-{
-	if (ps4_buzzer_pdev)
-		platform_device_unregister(ps4_buzzer_pdev);
-
-	platform_driver_unregister(&ps4_buzzer_driver);
-}
-
-module_init(ps4_buzzer_init);
-module_exit(ps4_buzzer_exit);
+module_platform_driver(ps4_buzzer_driver);
 
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Armandas Kvietkus <armandas.kvietkus@proton.me>");
-MODULE_DESCRIPTION("PS4 Aeolia front panel buzzer driver");
+MODULE_DESCRIPTION("PS4 southbridge front panel buzzer driver");
 MODULE_ALIAS("platform:ps4-buzzer");
