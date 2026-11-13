@@ -7,8 +7,25 @@
 #include <linux/mutex.h>
 #include <linux/slab.h>
 #include <linux/err.h>
-#include "ps4sb.h"
-#include "ps4-fan.h"
+#include <asm/ps4.h>
+
+#define PS4_FAN_ICC_MAJOR               0x0A
+#define PS4_FAN_ICC_MINOR_GET           0x07
+#define PS4_FAN_ICC_MINOR_SET           0x06
+#define PS4_FAN_TEMP_ICC_MAJOR          0x0B
+#define PS4_FAN_TEMP_ICC_MINOR          0x01
+#define PS4_FAN_CONFIG_LEN              0x34
+#define PS4_FAN_CONFIG_REPLY_LEN        0x52
+#define PS4_FAN_TEMP_REPLY_LEN          0x10
+#define PS4_ICC_STATUS_BYTE             0
+#define PS4_FAN_THRESH_BYTE             5
+#define PS4_FAN_TEMP_BYTE               3
+#define PS4_FAN_THRESH_MIN_C            20
+#define PS4_FAN_THRESH_MAX_C            85
+#define PS4_FAN_THRESH_DEFAULT_C        75
+#define PS4_FAN_THRESH_MIN_MC           ((long)(PS4_FAN_THRESH_MIN_C) * 1000L)
+#define PS4_FAN_THRESH_MAX_MC           ((long)(PS4_FAN_THRESH_MAX_C) * 1000L)
+#define PS4_FAN_THRESH_DEFAULT_MC       ((long)(PS4_FAN_THRESH_DEFAULT_C) * 1000L)
 
 #define PS4_FAN_CACHE_JIFFIES HZ
 
@@ -243,49 +260,13 @@ static int ps4_fan_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static void ps4_fan_remove(struct platform_device *pdev) {}
-
 static struct platform_driver ps4_fan_driver = {
 	.probe  = ps4_fan_probe,
-	.remove = ps4_fan_remove,
 	.driver = { .name = "ps4-fan" },
 };
-
-static struct platform_device *ps4_fan_pdev;
-
-static int __init ps4_fan_init(void)
-{
-	int ret;
-
-	ret = platform_driver_register(&ps4_fan_driver);
-	if (ret) {
-		pr_err("ps4-fan: failed to register driver: %d\n", ret);
-		return ret;
-	}
-
-	ps4_fan_pdev = platform_device_register_simple("ps4-fan", -1, NULL, 0);
-	if (IS_ERR(ps4_fan_pdev)) {
-		ret = PTR_ERR(ps4_fan_pdev);
-		pr_err("ps4-fan: failed to register device: %d\n", ret);
-		platform_driver_unregister(&ps4_fan_driver);
-		ps4_fan_pdev = NULL;
-		return ret;
-	}
-
-	return 0;
-}
-
-static void __exit ps4_fan_exit(void)
-{
-	if (ps4_fan_pdev)
-		platform_device_unregister(ps4_fan_pdev);
-	platform_driver_unregister(&ps4_fan_driver);
-}
-
-module_init(ps4_fan_init);
-module_exit(ps4_fan_exit);
+module_platform_driver(ps4_fan_driver);
 
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Armandas Kvietkus <armandas.kvietkus@proton.me>");
-MODULE_DESCRIPTION("PS4 Aeolia/Belize fan threshold hwmon driver");
+MODULE_DESCRIPTION("PS4 southbridge fan threshold hwmon driver");
 MODULE_ALIAS("platform:ps4-fan");

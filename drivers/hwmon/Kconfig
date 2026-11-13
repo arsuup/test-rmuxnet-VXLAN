@@ -1939,6 +1939,17 @@ source "drivers/hwmon/peci/Kconfig"
 
 source "drivers/hwmon/pmbus/Kconfig"
 
+config SENSORS_PS4_FAN
+	tristate "PS4 southbridge fan and APU temperature"
+	depends on X86_PS4 || COMPILE_TEST
+	default X86_PS4
+	help
+	  If you say yes here you get the APU temperature and the fan
+	  threshold of the PS4 Aeolia, Belize and Baikal southbridges.
+
+	  This driver can also be built as a module. If so, the module
+	  will be called ps4-fan.
+
 config SENSORS_PT5161L
 	tristate "Astera Labs PT5161L PCIe retimer hardware monitoring"
 	depends on I2C
