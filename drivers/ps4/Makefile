@@ -8,7 +8,6 @@ obj-y += sb-aeolia.o \
     sb-icc.o \
     sb-icc-i2c.o
 obj-y += ps4-led.o
-obj-y += ps4-fan.o
 obj-$(CONFIG_PS4_SFLASH) += sb-sflash.o
 obj-$(CONFIG_PS4_TRNG) += ps4-trng.o
 obj-$(CONFIG_PS4_CCP) += ps4-ccp.o
