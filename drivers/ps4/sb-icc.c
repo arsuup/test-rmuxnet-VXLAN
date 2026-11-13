@@ -668,6 +668,7 @@ int ps4sb_icc_init(struct ps4sb_dev *sc)
 		icc_usb_power_on();
 
 	ps4sb_child_add(sc, "ps4-pwrbutton", NULL, 0);
+	ps4sb_child_add(sc, "ps4-buzzer", NULL, 0);
 
 	do_icc_init();
 	icc_sys_off = register_sys_off_handler(SYS_OFF_MODE_POWER_OFF,
