@@ -6,6 +6,7 @@
 #include <linux/i2c.h>
 #include <linux/platform_device.h>
 #include <linux/platform_data/phy-ps4-sata.h>
+#include <linux/platform_data/rtc-ps4.h>
 #include <asm/ps4.h>
 
 struct ps4sb_msi_domain_ctx;
@@ -104,6 +105,7 @@ struct ps4sb_dev {
 	struct ps4sb_icc_dev icc;
 	struct platform_device *sata_phy[2];
 	struct pci_dev *sata_consumer[2];
+	struct platform_device *child[8];
 };
 
 #define BUF_FULL 0x7f0
@@ -167,6 +169,53 @@ static inline void ps4sb_sata_phy_add(struct ps4sb_dev *sc, unsigned int func,
 	sc->sata_consumer[i] = pd.consumer;
 }
 
+static inline void ps4sb_child_add(struct ps4sb_dev *sc, const char *name,
+				   const void *data, size_t size)
+{
+	struct platform_device *child;
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(sc->child) && sc->child[i]; i++)
+		;
+	if (i == ARRAY_SIZE(sc->child))
+		return;
+
+	child = platform_device_register_data(&sc->pdev->dev, name,
+					      PLATFORM_DEVID_NONE, data, size);
+	if (IS_ERR(child)) {
+		dev_err(&sc->pdev->dev, "%s not registered: %ld\n", name,
+			PTR_ERR(child));
+		return;
+	}
+	sc->child[i] = child;
+}
+
+static inline void ps4sb_children_remove(struct ps4sb_dev *sc)
+{
+	int i;
+
+	for (i = ARRAY_SIZE(sc->child) - 1; i >= 0; i--) {
+		if (!sc->child[i])
+			continue;
+		platform_device_unregister(sc->child[i]);
+		sc->child[i] = NULL;
+	}
+}
+
+static inline void ps4sb_rtc_add(struct ps4sb_dev *sc)
+{
+	const struct ps4sb_family *f = sc->family;
+	void __iomem *base = ps4sb_bar(sc, f->rtc_bar);
+	struct ps4_rtc_pdata pd = {
+		.regs		= base + f->rtc_reg,
+		.status		= f->rtc_status ? base + f->rtc_status : NULL,
+		.byte_regs	= f->rtc_byte_regs,
+		.epoch		= f->rtc_epoch,
+	};
+
+	ps4sb_child_add(sc, "ps4-rtc", &pd, sizeof(pd));
+}
+
 static inline void ps4sb_sata_phy_remove(struct ps4sb_dev *sc)
 {
 	unsigned int i;
@@ -195,14 +244,6 @@ void ps4sb_uart_suspend(struct ps4sb_dev *sc, pm_message_t state);
 void ps4sb_uart_resume(struct ps4sb_dev *sc);
 void ps4sb_icc_suspend(struct ps4sb_dev *sc, pm_message_t state);
 void ps4sb_icc_resume(struct ps4sb_dev *sc);
-#endif
-#ifdef CONFIG_RTC_CLASS
-int ps4sb_rtc_init(struct ps4sb_dev *sc);
-#else
-static inline int ps4sb_rtc_init(struct ps4sb_dev *sc)
-{
-	return 0;
-}
 #endif
 int icc_i2c_init(struct ps4sb_dev *sc);
 void icc_i2c_remove(struct ps4sb_dev *sc);

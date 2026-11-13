@@ -465,8 +465,7 @@ static int baikal_probe(struct pci_dev *dev, const struct pci_device_id *id) {
 		sc_err("uart not registered\n");
 	if ((ret = ps4sb_icc_init(sc)) < 0)
 		goto remove_uart;
-	if (ps4sb_rtc_init(sc) < 0)
-		sc_err("rtc not registered\n");
+	ps4sb_rtc_add(sc);
 	ps4sb_sata_phy_add(sc, BAIKAL_FUNC_ID_AHCI, 0, PS4_SATA_PHY_BAIKAL);
 	ps4sb_sata_phy_add(sc, BAIKAL_FUNC_ID_XHCI, 2, PS4_SATA_PHY_BAIKAL);
 
@@ -494,6 +493,7 @@ static void baikal_remove(struct pci_dev *dev) {
 	sc = pci_get_drvdata(dev);
 
 	WRITE_ONCE(ps4sb_initialized, false);
+	ps4sb_children_remove(sc);
 	ps4sb_sata_phy_remove(sc);
 	ps4sb_icc_remove(sc);
 	ps4sb_uart_remove(sc);
