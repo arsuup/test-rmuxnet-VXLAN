@@ -135,7 +135,7 @@ in it he says the 6.15.4 kernel got "every available option geared toward gaming
 
 so 7.2.11 was still not done on november 6, "migrated" on november 10, then 7.3 got skipped completely, and 7.4-rc1 shows up two days after our 7.3.3. the name still says crashniels, and crashniels still has no public 7.x ps4 tree. and still no source 🤣
 
-i cant prove he used our source. there is nothing of his to compare it against. but going from 7.2.11 to 7.4-rc1 in two days, skipping 7.3, all by himself? no fucking way he jumps that high.
+going from 7.2.11 to 7.4-rc1 in two days, skipping 7.3, all by himself? no fucking way he jumps that high. and now there is something to compare against, see "the 7.4-rc1 bzImage" below.
 
 on november 12 GOAT asked him the same thing: how did he move crashniels 6.15 to 7.4 and deal with the old bridge hooks that are gone in 7.3. he also asked for a boot log or the bzImage.
 
@@ -145,13 +145,86 @@ that question is real. in upstream 7.2 `struct drm_bridge_funcs` still has `enab
 
 ![no comment](docs/kheops-no-comment.png)
 
-he did not post a boot log or the bzImage.
+he did not post a boot log. the bzImage came two days later, see below.
 
 like the guy just asked how he did it and he thinks its an insult or what?????? this lowk makes no sense lmao
 
+## The 7.4-rc1 bzImage
+
+two days later saya shared the kernel itself: `7.4.0-rc1.src-crashniels-KHEOPS-FullLTO-v2.1_ntsync.zip`. inside are a `bzImage`, a `.config`, a screenshot and two text files. no source again.
+
+the bzImage says `7.4.0-rc1.src-crashniels-KHEOPS-FullLTO-v2.1_ntsync (saya@darkstorm-ps4)`, built with debian clang 19.1.7 on november 14 at 11:27.
+
+his own release notes say how it was made:
+
+> MIGRATION par saya des patchs ps4 du kernel source 6.15.4 crashniels aeolia-belize PS4 kernel 6.15.4 ps4 vers le kernel 7.4-rc1 ps4 avec 2 IA , visual studio code et gemini
+
+(migration by saya of the ps4 patches from the 6.15.4 crashniels kernel to 7.4-rc1, with 2 ais, visual studio code and gemini). this is the same saya who wrote "nous on n'utilise pas l'ia" in may, see below.
+
+![7.4-rc1 zip](docs/kheops-74rc1-zip.png)
+
+so i took it apart the same way as the 6.15.4 builds. i compared every string in it against crashniels public tree, all his branches, upstream and every version of my tree. then i opened the matching functions in ghidra.
+
+### my liverpool clock driver
+
+`liverpool_clk.c` is mine. it forces the gpu clock divider when the gpu starts, on liverpool and gladius. i added it in march 2026 (`amdgpu: add the liverpool and gladius sclk force driver`). it does not exist in any crashniels branch, and it is not in his own 6.15.4 builds.
+
+his 7.4-rc1 has it:
+
+- 9 of its log lines, word for word, like `Liverpool CLK: SPLL unlock sticky set (0x%08x)`
+- the function is mine step by step: the same 8 smc registers read in the same order, the same masks, the same 1000 loop waits with 10 us delays, the same new divider value, the same timeout error
+- even my april fix to its wait loop is in there
+- its called from the same place as in my tree, at the end of `cik_common_hw_init`, only on liverpool and gladius
+
+![liverpool clk in ghidra](docs/kheops-74rc1-clk.png)
+
+### my bridge fixes
+
+in april i fixed hotplug and the enable and disable paths of the ps4 hdmi bridge (`amdgpu: ps4_bridge: fix hotplug, detect and the crtc paths`). none of this is in any crashniels branch. his 7.4-rc1 has it:
+
+- the enabled and enabling checks in pre_enable, enable and disable, with my log lines word for word: `ps4_bridge_pre_enable (already enabled/enabling, skip)`, `ps4_bridge_enable (already enabled/enabling, skip)` and `ps4_bridge_disable (already disabled, skip)`
+- my post_disable. crashniels post_disable is empty. mine resets the whole bridge and clears the mode, and so does his, down to the same reset value. the log line is mine too: `Failed to reset bridge in post_disable`
+- my bridge register code: `PS4 bridge already registered for a different connector`, and my cleanup function `ps4_bridge_clear_global`. its name is in his binary
+
+![post_disable in ghidra](docs/kheops-74rc1-postdisable.png)
+
+and my hdcp fix. crashniels writes the hdcp disable value into the reset register by mistake. i fixed it in that commit, it now goes to the hdcp register. his own 6.15.4 still has the crashniels bug. his 7.4-rc1 has my fix, at the exact same spot:
+
+![hdcp before and after](docs/kheops-hdcp-6154-vs-74rc1.png)
+
+the full 7.4-rc1 pre_enable in ghidra, my fix boxed in the disassembly and the decompile:
+
+![pre_enable in ghidra](docs/kheops-74rc1-hdcp.png)
+
+two of those log lines had that exact wording in my tree only from april 10 to april 26. after that i changed them. his copy has the april wording.
+
+the same bridge code is also in the 7.2.3 "Flawless" kernel from september 5, see below.
+
+### what is his
+
+7.4 removed the old `pre_enable`, `enable`, `disable` and `post_disable` bridge hooks. thats the question GOAT asked. our 7.3 port adds them back.
+
+his answer is 4 tiny new functions. one gets the hdmi mode from the new atomic state, saves it, then jumps into my pre_enable. the other 3 just jump into my enable, disable and post_disable. the code that really drives the bridge under them is mine.
+
+so thats why it was "no comment".
+
+the `.config` is his own too. its his 6.15.4 config carried over with 9 options changed.
+
+### what is not in it
+
+he took parts, not the whole tree. only my bridge file, my clock driver and the call to it:
+
+- no edid. the bridge still does not read your tv, his fastfetch still says `HDMI-A-0`. the edid reading is in the same april commit, he left it out
+- no hardware video, no liverpool uvd or vce firmware
+- no baikal
+- no wifi driver. the 9 mt7668 firmware blobs are still built in, but nothing uses them
+- none of my other drivers: fan, led, buzzer, cpufreq, ccp, samu crypto, banner
+
+and still no source, so he cant even say which of my commits he used.
+
 ## Moving the kernel forward
 
-KHEOPS is still on the 6.15.4 crashniels base, saya says so himself above. these are the public branches we moved forward from that same base, in [sony-jaguar-devs/ps4-linux](https://github.com/sony-jaguar-devs/ps4-linux) and [rmuxnet/linux](https://github.com/rmuxnet/linux):
+KHEOPS sat on the 6.15.4 crashniels base for months, saya says so himself above. its 7.4-rc1 is those same 6.15.4 patches moved up with ai, plus my code. these are the branches we moved forward from that same base, one kernel at a time. they were public on github in sony-jaguar-devs/ps4-linux and rmuxnet/linux until the github account went down. this tree, with its full history, is public on [gitlab.com/rmuxnet/linux](https://gitlab.com/rmuxnet/linux):
 
 | kernel | branch |
 |---|---|
@@ -164,7 +237,7 @@ KHEOPS is still on the 6.15.4 crashniels base, saya says so himself above. these
 | 7.0 | `7.0-Clean` |
 | 7.0.8 | `aeolia-belize/7.0.8-Stable`, `baikal/7.0.8-Stable` |
 | 7.1.3 to 7.1.7 | `zaebiz/7.1.3-Stable`, `zaebiz/7.1.6-Stable`, `zaebiz/7.1.7-Stable` |
-| 7.3.3 | `ps4/7.3.3`, this tree |
+| 7.3.3 | [`ps4/7.3.3`](https://gitlab.com/rmuxnet/linux/-/tree/ps4/7.3.3), this tree |
 
 every step means the ps4 drivers have to build and boot on the new kernel again. for example `drm/amdgpu: fix ps4_bridge attach callback signature for 6.18` on march 15 2026. all of this has my name on the commits, or my teams lol.
 
@@ -345,6 +418,6 @@ so by his own words, everything KHEOPS released is "just 6.15.4 crashniels with 
 **there is nothing to steal.** 😭
 
 - KHEOPS never published a single patch or a line of their shitty kernels. not on github, not on gitlab, not anywhere
-- the binaries are crashniels public tree plus public patches. the only changes of their own are 3 small edits in the hdmi bridge, and this tree does not use a fixed mode list at all. it reads the edid from your tv
+- the 6.15.4 binaries are crashniels public tree plus public patches, with 3 small edits in the hdmi bridge. the 7.4-rc1 binary adds my clock driver and my bridge fixes on top. this tree does not use a fixed mode list at all. it reads the edid from your tv
 - what this tree has, KHEOPS does not: hardware video, edid, baikal
 - this tree is public. every commit has my name on it, or my teams
