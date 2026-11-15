@@ -74,6 +74,10 @@ END
 
 if you want to contribute fork it and open a merge request. dont base a kernel on this one, dump it into a .patch repo and call it your own work.
 
+if you only want to rename it or slop it up, dont fork it. clone it locally and keep it on your machine. we dont need more copies of this all over the internet.
+
+there is no need for a public fork when it clearly shows you are doing nothing, just renaming it and adding random bullshit. its retarded.
+
 ## Showcase
 
 hardware transcoding on a baikal slim. obs records the screen with the vce encoder at 60fps while mpv plays a video on uvd, cpu stays low. click the picture for the video:
