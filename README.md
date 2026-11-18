@@ -98,7 +98,7 @@ usb, ethernet, wifi and bluetooth:
 
 ## About KHEOPS
 
-people keep saying i stole their code. i wrote down whats really inside their kernels, what they said themselves, and the kernels that went around with my name swapped out. its all in [KHEOPS.md](KHEOPS.md).
+people keep saying i stole their code. i wrote down whats really inside their kernels, what they said themselves, and the kernels that went around with my name swapped out. its all in [KHEOPS.md](KHEOPS.md). the other forks and renames are in [FORKS.md](FORKS.md).
 
 ## Credits
 
