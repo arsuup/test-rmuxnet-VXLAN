@@ -5619,7 +5619,8 @@ static void gfx_v7_0_gpu_early_init(struct amdgpu_device *adev)
 	 * GDDR5. Applying it on Gladius would clobber NUM_LOWER_PIPES /
 	 * ROW_SIZE from the live read above.
 	 */
-	if (adev->asic_type != CHIP_GLADIUS) {
+	if (adev->asic_type != CHIP_GLADIUS &&
+	    adev->asic_type != CHIP_LIVERPOOL) {
 		gb_addr_config &= ~GB_ADDR_CONFIG__ROW_SIZE_MASK;
 		switch (adev->gfx.config.mem_row_size_in_kb) {
 		case 1:
