@@ -26,6 +26,13 @@ his "fixes" on top:
 - portuguese error strings all over the new "drivers" ("prep_dma_memcpy falhou", "Timeout esperando conclusão DMA")
 - dead patches (sky2, stmmac) still in the applied list
 
+update nov 19, his forum post now says "The HDMI black screen is fixed":
+
+- the new hdmi events patch is my hotplug code from nov 6. same icc service 0x10, same 5/4 command to turn the events on, same function names (`ps4_bridge_set_event_control`, `ps4_bridge_events_start`, `ps4_bridge_events_stop`, `ps4_bridge_hdmi_event`), same error string "failed to enable hdmi events"
+- his own backlog names the source. its a commit in the caramel copy, and that commit is mine with my name on it
+- the forced modeset after a replug is from striker91n. his backlog names that too
+- he wrote it the night before the post. the readme and release notes still credit nobody for it
+
 ## Caramel 7.3.4 (HackSucks)
 
 - a public github copy of this tree from nov 15. my readme already said not to base a kernel on it and call it your own
