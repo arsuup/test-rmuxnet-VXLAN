@@ -349,7 +349,8 @@ int msm_dp_audio_startup(struct drm_bridge *bridge,
 
 	for (waited_us = 0; waited_us < MSM_DP_AUDIO_STARTUP_TIMEOUT_US;
 	     waited_us += MSM_DP_AUDIO_STARTUP_POLL_US) {
-		if (msm_dp_display->power_on && msm_dp_display->link_ready &&
+		if (msm_dp_display->power_on &&
+		    msm_dp_display_is_plugged(msm_dp_display) &&
 		    msm_dp_audio_eld_ready(connector))
 			return 0;
 
@@ -362,8 +363,9 @@ int msm_dp_audio_startup(struct drm_bridge *bridge,
 	sad_count = drm_eld_sad_count(connector->eld);
 	mutex_unlock(&connector->eld_mutex);
 
-	DRM_ERROR("audio startup timed out: power_on=%d link_ready=%d eld_ver=0x%x sad_count=%d\n",
-		  msm_dp_display->power_on, msm_dp_display->link_ready,
+	DRM_ERROR("audio startup timed out: power_on=%d plugged=%d eld_ver=0x%x sad_count=%d\n",
+		  msm_dp_display->power_on,
+		  msm_dp_display_is_plugged(msm_dp_display),
 		  eld_ver, sad_count);
 
 	return -ETIMEDOUT;
