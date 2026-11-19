@@ -53,3 +53,14 @@ update nov 19, his forum post now says "The HDMI black screen is fixed":
 - icc runs on a polling fallback
 - ethernet: a "driver" bigger than mine with no interrupt. it polls the hardware every 1 ms with a timer, and once the interface is up its dma memory is kept for good ("retained=1" in its own log line)
 - the internal hdd "fix" is an optional completion poll timer. the patch itself calls it "a bring-up workaround, not a replacement for the missing interrupt path", tested on one boot
+
+## ps4-linux-7.3 (striker91n)
+
+tldr: stole my shit. n its still my shit lol
+
+- the first commit is my 7.1.7 aeolia belize release on top of 7.3. every ps4 file in it is byte for byte the same as my release tag
+- the whole history is squashed into one commit by "kernel-port@localhost". every author is gone, mine, feeRnt and crashniels
+- he kept the strawberry name, the banner and my readme, which still talks about 7.0-Stable and my `rmux/*` branches
+- his older ps4-linux-kernal is a fork of my aeolia-belize/7.0.8-Stable with his commits on top
+- his own work: 7.3 build fixes, a retry loop added to my liverpool_clk "driver", mute and mode changes in the bridge, a dp retrain and a forced modeset after hdmi replug
+- that forced modeset is the second half of rtyker's hdmi "fix". the first half is my icc event code
