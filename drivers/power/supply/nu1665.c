@@ -1671,7 +1671,7 @@ static int nuvolta_rx1665_irq_request(struct nuvolta_1665_chg *chip)
 	}
 
 	ret = request_irq(chip->irq, nuvolta_1665_interrupt_handler,
-			  (IRQF_TRIGGER_FALLING | IRQF_ONESHOT),
+			  IRQF_TRIGGER_FALLING,
 			  "nuvolta_1665_chg_stat_irq", chip);
 	if (ret) {
 		dev_err(chip->dev, "Failed irq = %d ret = %d\n", chip->irq, ret);
