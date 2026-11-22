@@ -401,6 +401,90 @@ on november 1 MSI_Ins_Dir from their side wrote "our team doesn't have Baikal, a
 
 ![all southbridges](docs/kheops-msi-all-sb.png)
 
+## Baikal on youtube
+
+saya answers ps4 linux questions in the comments of his youtube shorts, like [this one](https://www.youtube.com/shorts/Mbe-a06jxoc). youtube only shows "x months ago" on old comments, so the months below are rough.
+
+what he said about a baikal 7.x kernel:
+
+| when | what saya said |
+|---|---|
+| around august | "I will release Baikal 7.x bzImages as soon as I have clarified a few points" |
+| around september | there are 7.x bzImages going around, "je ne les valide pas" (i dont validate them) |
+| around september | the 7.x baikal kernel "c'est de la merde d'ia" (is ai shit) |
+| around october | no baikal kernel "tant que je n'ai pas une source kernel baikal sans la merde de rmux" (as long as i dont have a baikal kernel source without rmux's shit) |
+| november 2 | "For Baikal, I haven't moved past kernel 5.4.x yet" |
+| november 22 | use "le bzImage 7.x baikal de merde de rmux pour le moment" (rmux's shitty 7.x baikal bzImage for now) |
+
+### around august
+
+someone on a baikal pro asked which kernel to use. their internal drive kept freezing, so they had moved to an external one. saya:
+
+> For Baikal on PS4, it is recommended to use an external device... even though the solution for internal Baikal support will come via a future initramfs.
+> My Baikal bzImages only work properly with a Linux distribution using Mesa version 25.x (at most); I will release Baikal 7.x bzImages as soon as I have clarified a few points.
+
+![initramfs](docs/kheops-yt-baikal-initramfs.png)
+
+no baikal 7.x bzImage came out. this tree already runs the internal drive on baikal.
+
+### around september
+
+someone asked him for a 7.0 bzImage for baikal. saya:
+
+> je n'ai encore porté les patchs ps4 vers 7.x comme je le voudrais...aussi bien en aeolia belize qu'en baikal, il y a des bzImages en 7.x qui circulent, je ne les valide pas.
+
+(i havent ported the ps4 patches to 7.x the way i want yet... on aeolia belize and on baikal. there are 7.x bzImages going around, i dont validate them.)
+
+the same person then said his baikal kernel often freezes on usb ethernet and gets no wifi. saya said he would look at it when he has the time and energy, and that his 5.4 baikal bzImages only work with mesa 25.x, not mesa 26. on november 2 he said that same 5.4 "wasn't originally my own work".
+
+![validate](docs/kheops-yt-baikal-validate.png)
+
+someone else said they run cachyos lite on baikal with kernel 7.0.8 and mesa 26. saya:
+
+> Je ne sais pas, le cachy os lite a sûrement un mesa de merde par rapport aux releases de qba pour cachyos (qui a utilisé le bon travail de vvsx87), et le kernel 7.x baikal que tu utilises, c'est de la merde d'ia.....
+
+(i dont know, cachy os lite surely has a shit mesa compared to qba's cachyos releases (who used vvsx87's good work), and the 7.x baikal kernel you use is ai shit.....)
+
+![ai shit](docs/kheops-yt-baikal-ia.png)
+
+"le bon travail de vvsx87". vvsx87's kernels are my tree with the name swapped, see the 7.2.3 "Flawless" section. and the 7.x baikal kernel is "ai shit" from the same guy who made his 7.4-rc1 "avec 2 IA , visual studio code et gemini".
+
+### around october
+
+someone asked him if 1080p at 100hz works on a baikal pro. saya asked about the monitor and if the distro has mesa 25 at most. the answer:
+
+> Yes 1080p @100Hz with Mesa 26 latest CachyOS Light with Kernel 7.08 for Baikal. All working fine so far.
+
+![100hz](docs/kheops-yt-baikal-100hz.png)
+
+7.0.8 is the version of my baikal branch, `baikal/7.0.8-Stable`.
+
+under one of his [youtube posts](https://www.youtube.com/post/UgkxzmXB1mq2pGHfi6sh0YVzQHz-s3DOAzUy) someone wrote "Wow but baikal". saya:
+
+> Je me suis concentré sur les ps4 fat/slim/pro belize.
+> Pour le baikal, il faudrait deja que j'utilise une source baikal en 6.6+, j'éviterai comme ça de faire un bzImage 5.4x baikal qui obligerait à utiliser une distribution linux avec un mesa 25 maximum
+> Tant que je n'ai pas une source kernel baikal sans la merde de rmux, je ne le ferai pas.
+
+(i focused on the ps4 fat/slim/pro belize. for baikal i would first need a baikal source on 6.6+, that way i avoid a 5.4x baikal bzImage that forces a distro with mesa 25 at most. as long as i dont have a baikal kernel source without rmux's shit, i wont do it.)
+
+![sans rmux](docs/kheops-yt-baikal-sans-rmux.png)
+
+so by his own words, there is no baikal kernel source on 6.6 or newer without my code in it. thats why there is no KHEOPS baikal kernel. a month later he sends people to that same kernel.
+
+### november 22
+
+someone asked for help with a black screen on a ps4 pro at 1080p 60hz. saya asked which distro and which bzImage. they answered baikal southbridge, kernel 5.4.99. saya:
+
+> tu dois vouloir charger une distribution linux avec un mesa plus haut que mesa 25, ou tu changes de distribution linux ou tu utilises le bzImage 7.x baikal de merde de rmux pour le moment
+
+(you must be loading a linux distro with a mesa newer than mesa 25. either you change distro or you use rmux's shitty 7.x baikal bzImage for now)
+
+![baikal de merde](docs/kheops-baikal-de-merde.png)
+
+they asked for a tutorial ("tuto stp"). saya answered "je t'ai déjà répondu, à toi de me répondre" (i already answered you, now its your turn to answer me). no tutorial, no link.
+
+so in three months it went from "i will release baikal 7.x" to "i dont validate them" to "ai shit" to "not without rmux's shit" to "use rmux's for now". KHEOPS still has no baikal kernel. for a baikal console with a current mesa, the only kernel saya can point to is mine.
+
 ## There is nothing to steal
 
 MSI_Ins_Dir says we are "stealing our code and our work". on october 25 saya wrote "the more we release, the more he will want to steal data and claim it as his own". on november 12 he wrote this:
