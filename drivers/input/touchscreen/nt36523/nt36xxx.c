@@ -45,6 +45,7 @@ uint8_t esd_retry = 0;
 
 struct nvt_ts_data *ts;
 static struct drm_panel_follower_funcs nt36xxx_panel_follower_funcs;
+static bool nvt_shutting_down;
 
 #if BOOT_UPDATE_FIRMWARE
 static struct workqueue_struct *nvt_fwu_wq;
@@ -1650,9 +1651,12 @@ static void nvt_ts_shutdown(struct spi_device *client)
 {
 	NVT_LOG("Shutdown driver...\n");
 
+	nvt_shutting_down = true;
+
 	nvt_irq_enable(false);
 
 	destroy_workqueue(ts->event_wq);
+	ts->event_wq = NULL;
 
 #if NVT_TOUCH_ESD_PROTECT
 	if (nvt_esd_check_wq) {
@@ -1866,6 +1870,9 @@ static int panel_prepared(struct drm_panel_follower *follower)
 {
 	struct nvt_ts_data *ts = container_of(follower, struct nvt_ts_data, panel_follower);
 
+	if (nvt_shutting_down)
+		return 0;
+
 	ts->panel_on = true;
 
 	NVT_LOG("panel prepared\n");
@@ -1897,6 +1904,9 @@ static int panel_prepared(struct drm_panel_follower *follower)
 static int panel_unpreparing(struct drm_panel_follower *follower)
 {
 	struct nvt_ts_data *ts = container_of(follower, struct nvt_ts_data, panel_follower);
+
+	if (nvt_shutting_down)
+		return 0;
 
 	ts->panel_on = false;
 
