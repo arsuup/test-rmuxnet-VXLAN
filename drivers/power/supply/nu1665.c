@@ -2302,13 +2302,13 @@ static int nu1665_get_prop(struct power_supply *psy,
 				val->intval = chip->reverse_pen_soc;
 			} else {
 				val->intval = last_valid_pen_soc;
-				dev_err(chip->dev, "print last valid pen soc: %d\n",
+				dev_dbg(chip->dev, "print last valid pen soc: %d\n",
 					    val->intval);
 			}
 		} else {
 			val->intval = last_valid_pen_soc;
 			if (val->intval)
-				dev_err(chip->dev, "report last valid pen soc: %d\n",
+				dev_dbg(chip->dev, "report last valid pen soc: %d\n",
 					    val->intval);
 		}
 		break;
