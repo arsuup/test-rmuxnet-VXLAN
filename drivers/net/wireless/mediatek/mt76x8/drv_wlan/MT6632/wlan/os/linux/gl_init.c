@@ -1557,7 +1557,7 @@ static void wlanCreateWirelessDevice(void)
 	prWiphy->n_cipher_suites = ARRAY_SIZE(mtk_cipher_suites);
 
 	/* CFG80211_VERSION_CODE >= 3.3 */
-	prWiphy->flags = WIPHY_FLAG_HAS_REMAIN_ON_CHANNEL;
+	prWiphy->flags = WIPHY_FLAG_HAS_REMAIN_ON_CHANNEL | WIPHY_FLAG_NETNS_OK;
 
 	/* CFG80211_VERSION_CODE >= 3.2 */
 #if (CFG_SUPPORT_ROAMING == 1)

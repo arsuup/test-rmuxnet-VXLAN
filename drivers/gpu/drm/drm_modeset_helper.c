@@ -109,6 +109,8 @@ EXPORT_SYMBOL(drm_helper_mode_fill_fb_struct);
 static const uint32_t safe_modeset_formats[] = {
 	DRM_FORMAT_XRGB8888,
 	DRM_FORMAT_ARGB8888,
+	DRM_FORMAT_XBGR8888,
+	DRM_FORMAT_ABGR8888,
 };
 
 static const struct drm_plane_funcs primary_plane_funcs = {
