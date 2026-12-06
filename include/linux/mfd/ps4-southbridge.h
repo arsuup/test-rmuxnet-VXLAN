@@ -242,7 +242,7 @@ void ps4sb_icc_remove(struct ps4sb_dev *sc, struct platform_device *pdev);
 void ps4sb_icc_suspend(struct ps4sb_dev *sc, pm_message_t state);
 void ps4sb_icc_resume(struct ps4sb_dev *sc);
 #endif
-int icc_i2c_init(struct ps4sb_dev *sc);
+int icc_i2c_init(struct platform_device *pdev, struct ps4sb_dev *sc);
 void icc_i2c_remove(struct ps4sb_dev *sc);
 
 enum aeolia_func_id {
