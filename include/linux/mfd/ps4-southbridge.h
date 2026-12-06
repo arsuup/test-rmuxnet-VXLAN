@@ -103,6 +103,7 @@ struct ps4sb_dev {
 	int serial_line[2];
 	struct ps4sb_icc_dev icc;
 	struct platform_device *icc_pdev;
+	struct platform_device *uart_pdev;
 	struct platform_device *sata_phy[2];
 	struct pci_dev *sata_consumer[2];
 	struct platform_device *child[8];
@@ -235,13 +236,9 @@ static inline int ps4sb_irqnum(struct ps4sb_dev *sc, int index)
 	return sc->nvec > 1 ? sc->pdev->irq + index : sc->pdev->irq;
 }
 
-int ps4sb_uart_init(struct ps4sb_dev *sc);
-void ps4sb_uart_remove(struct ps4sb_dev *sc);
 int ps4sb_icc_init(struct ps4sb_dev *sc, struct platform_device *pdev);
 void ps4sb_icc_remove(struct ps4sb_dev *sc, struct platform_device *pdev);
 #ifdef CONFIG_PM
-void ps4sb_uart_suspend(struct ps4sb_dev *sc, pm_message_t state);
-void ps4sb_uart_resume(struct ps4sb_dev *sc);
 void ps4sb_icc_suspend(struct ps4sb_dev *sc, pm_message_t state);
 void ps4sb_icc_resume(struct ps4sb_dev *sc);
 #endif
