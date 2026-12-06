@@ -16,7 +16,6 @@
 #include <linux/phy/phy.h>
 #include <asm/ps4.h>
 #include "xhci-aeolia.h"
-#include "../../ps4/ps4sb.h"
 
 #include "xhci.h"
 

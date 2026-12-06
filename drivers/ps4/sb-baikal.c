@@ -14,7 +14,7 @@
 #include <asm/ps4.h>
 #include <linux/mfd/ps4-icc.h>
 
-#include "ps4sb.h"
+#include <linux/mfd/ps4-southbridge.h>
 
 #define AEOLIA_REG_CHIPID_0		0x1104
 #define AEOLIA_REG_CHIPID_1		0x1108

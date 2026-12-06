@@ -14,7 +14,7 @@
 #include <linux/mfd/ps4-icc.h>
 #include <linux/platform_device.h>
 #include <asm/ps4.h>
-#include "ps4sb.h"
+#include <linux/mfd/ps4-southbridge.h>
 
 
 static struct ps4sb_dev *icc_sc;
