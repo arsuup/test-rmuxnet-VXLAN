@@ -323,6 +323,16 @@ config HW_RANDOM_NOMADIK
 
 	  If unsure, say Y.
 
+config HW_RANDOM_PS4
+	bool "Sony PlayStation 4 SAMU random number generator"
+	depends on X86_PS4
+	depends on DRM_AMDGPU=y
+	default X86_PS4
+	help
+	  This driver provides the PlayStation 4 SAMU true random number
+	  generator to the hwrng core. It uses the SAMU mapping provided by
+	  amdgpu.
+
 config HW_RANDOM_PSERIES
 	tristate "pSeries HW Random Number Generator support"
 	depends on PPC64 && IBMVIO

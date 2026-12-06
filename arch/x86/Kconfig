@@ -620,13 +620,6 @@ config PS4_ICCNODE
 	help
 	  Enable userspace /dev/icc character device node and ioctl interface.
 
-config PS4_TRNG
-	bool "PS4 SAMU hardware random number generator"
-	depends on X86_PS4
-	depends on DRM_AMDGPU=y
-	help
-	  Enable the PS4 SAMU true random number generator driver (ps4-trng).
-
 config X86_VSMP
 	bool "ScaleMP vSMP"
 	select HYPERVISOR_GUEST
