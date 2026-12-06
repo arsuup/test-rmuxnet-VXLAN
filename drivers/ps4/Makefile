@@ -3,4 +3,3 @@
 # N.B. this driver must be init'd before pretty much everything, but actual dependants are:
 # drivers/net/ethernet/marvell/sky2 (implements ps4-gbe)
 obj-y += sb-uart.o
-obj-$(CONFIG_PS4_TRNG) += ps4-trng.o
