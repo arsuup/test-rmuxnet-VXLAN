@@ -1,6 +1,9 @@
+#include <linux/module.h>
+#include <linux/platform_device.h>
 #include <linux/serial_8250.h>
 #include <linux/serial_core.h>
 #include <linux/serial_reg.h>
+#include <linux/mfd/ps4-icc.h>
 
 #include <asm/ps4.h>
 
@@ -164,3 +167,30 @@ void icc_i2c_remove(struct ps4sb_dev *sc)
 {
 	i2c_del_adapter(&sc->icc.i2c);
 }
+
+static int ps4_i2c_probe(struct platform_device *pdev)
+{
+	struct ps4_i2c_pdata *pdata = dev_get_platdata(&pdev->dev);
+
+	if (!pdata || !pdata->sb)
+		return -EINVAL;
+
+	return icc_i2c_init(pdata->sb);
+}
+
+static void ps4_i2c_remove(struct platform_device *pdev)
+{
+	struct ps4_i2c_pdata *pdata = dev_get_platdata(&pdev->dev);
+
+	if (pdata && pdata->sb)
+		icc_i2c_remove(pdata->sb);
+}
+
+static struct platform_driver ps4_i2c_driver = {
+	.probe	= ps4_i2c_probe,
+	.remove	= ps4_i2c_remove,
+	.driver	= {
+		.name = "ps4-i2c",
+	},
+};
+module_platform_driver(ps4_i2c_driver);
