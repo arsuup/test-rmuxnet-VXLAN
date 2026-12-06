@@ -15,11 +15,11 @@
 #include <linux/delay.h>
 #include <linux/phy/phy.h>
 #include <asm/ps4.h>
-#include "xhci-aeolia.h"
+#include "xhci-ps4.h"
 
 #include "xhci.h"
 
-static const char hcd_name[] = "xhci_aeolia";
+static const char hcd_name[] = "xhci_ps4";
 
 static struct hc_driver __read_mostly xhci_aeolia_hc_driver;
 
@@ -627,7 +627,7 @@ static const struct dev_pm_ops xhci_aeolia_pm_ops = {
 
 /* pci driver glue; this is a "new style" PCI driver module */
 static struct pci_driver xhci_aeolia_driver = {
-	.name =		"xhci_aeolia",
+	.name =		"xhci_ps4",
 	.id_table =	pci_ids,
 
 	.probe =	xhci_aeolia_probe,
