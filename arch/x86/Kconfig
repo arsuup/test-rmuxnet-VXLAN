@@ -620,13 +620,6 @@ config PS4_ICCNODE
 	help
 	  Enable userspace /dev/icc character device node and ioctl interface.
 
-config PS4_CCP
-	bool "PS4 SAMU CCP hardware crypto engine"
-	depends on X86_PS4
-	depends on DRM_AMDGPU=y
-	help
-	  Enable the PS4 SAMU AES-XTS bulk storage crypto driver (ps4-ccp).
-
 config PS4_TRNG
 	bool "PS4 SAMU hardware random number generator"
 	depends on X86_PS4
