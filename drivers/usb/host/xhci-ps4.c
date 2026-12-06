@@ -19,8 +19,6 @@
 
 #include "xhci.h"
 
-static const char hcd_name[] = "xhci_ps4";
-
 static struct hc_driver __read_mostly xhci_aeolia_hc_driver;
 
 #define NR_DEVICES 3
