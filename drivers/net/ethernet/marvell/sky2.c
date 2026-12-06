@@ -4615,7 +4615,7 @@ static const struct net_device_ops sky2_netdev_ops[2] = {
 /* However it still contains the mac address. */
 static void aeolia_get_mac_address(struct sky2_hw *hw, unsigned char *addr) {
 	u8 default_addr[ETH_ALEN] = { 0x52, 0x54, 0x00, 0xf0, 0xff, 0x0f };
-	unsigned int mem_devfn = PCI_DEVFN(PCI_SLOT(hw->pdev->devfn), AEOLIA_FUNC_ID_MEM);
+	unsigned int mem_devfn = PCI_DEVFN(PCI_SLOT(hw->pdev->devfn), PS4SB_FUNC_ID_MEM);
 	struct pci_dev *mem_dev;
 	phys_addr_t bp_base;
 	void __iomem *bp;
