@@ -17,7 +17,7 @@
 #include <linux/dma-mapping.h>
 #include <linux/slab.h>
 
-#include "sb-sflash.h"
+#include "ps4-sflash.h"
 
 struct ps4_sflash_dev;
 
