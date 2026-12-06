@@ -6,6 +6,7 @@
 #include <linux/irqchip.h>
 #include <linux/irqdomain.h>
 #include <linux/io.h>
+#include <linux/delay.h>
 #include <linux/msi.h>
 #include <asm/irqdomain.h>
 #include <asm/irq_remapping.h>
@@ -291,6 +292,205 @@ fail:
 	return ret;
 }
 EXPORT_SYMBOL(baikal_assign_irqs);
+
+#define BAIKAL_USB_GLUE_BASE	0x180000
+#define BAIKAL_USB_EFUSE_BASE	0xc000
+
+static u32 baikal_usb_efuse(struct ps4sb_dev *sc, u32 offset)
+{
+	return ioread32(sc->bar4 + BAIKAL_USB_EFUSE_BASE + offset);
+}
+
+static void baikal_usb_rmw(void __iomem *base, u32 offset, u32 mask, u32 set)
+{
+	u32 value = readl(base + offset);
+
+	writel((value & mask) | set, base + offset);
+}
+
+static void baikal_usb_gconfig(void __iomem *xbar, int inst)
+{
+	if (inst) {
+		writel(0x00001408, xbar + 0xc200);
+		writel(readl(xbar + 0xc12c) | 0x00004600, xbar + 0xc12c);
+		writel(0x0000000e, xbar + 0xc100);
+		baikal_usb_rmw(xbar, 0xc104, 0xfffff0ff, 0x00000700);
+		writel(readl(xbar + 0xc12c) | 0x00004600, xbar + 0xc12c);
+		baikal_usb_rmw(xbar, 0xc108, 0xf000ffff, 0x04100000);
+		baikal_usb_rmw(xbar, 0xc10c, 0xf007ffff, 0x04800000);
+	} else {
+		baikal_usb_rmw(xbar, 0xc200, 0xffffc2ff, 0x00001500);
+		baikal_usb_rmw(xbar, 0xc204, 0xffffc2ff, 0x00001500);
+		baikal_usb_rmw(xbar, 0xc12c, 0xffffb800, 0x00004010);
+		writel(0x0000000e, xbar + 0xc100);
+		baikal_usb_rmw(xbar, 0xc104, 0xfffff0ff, 0x00000700);
+		baikal_usb_rmw(xbar, 0xc108, 0xf000ffff, 0x04100000);
+		baikal_usb_rmw(xbar, 0xc10c, 0xf007ffff, 0x04800000);
+	}
+}
+
+static int baikal_usb_slew(void __iomem *phy)
+{
+	u32 count = 0, value;
+	int i;
+
+	writel(readl(phy + 0x814) | 0x00008000, phy + 0x814);
+	udelay(1);
+	writel(readl(phy + 0x110) | 0x00000100, phy + 0x110);
+	writel((readl(phy + 0x100) & 0xff000000) | 0x00000400, phy + 0x100);
+	writel(readl(phy + 0x100) | 0x01000000, phy + 0x100);
+
+	for (i = 0; i < 1000; i++) {
+		count = readl(phy + 0x10c);
+		if (count)
+			break;
+		udelay(1);
+	}
+
+	writel(readl(phy + 0x100) & 0xfeffffff, phy + 0x100);
+	writel(readl(phy + 0x110) & 0xfffffeff, phy + 0x110);
+
+	if (!count)
+		return -ETIMEDOUT;
+
+	value = (0xb9000 / count) / 1000;
+	writel((readl(phy + 0x814) & 0xffff8fff) | (value << 12), phy + 0x814);
+	writel(readl(phy + 0x814) & 0xffff7fff, phy + 0x814);
+	return 0;
+}
+
+static void baikal_usb_port_enable(void __iomem *phy)
+{
+	writel(readl(phy + 0x800) | 0x00000001, phy + 0x800);
+	writel(readl(phy + 0x808) & ~BIT(17), phy + 0x808);
+	writel(readl(phy + 0x880) | 0x00000001, phy + 0x880);
+}
+
+static void baikal_usb_phy_port(struct ps4sb_dev *sc, void __iomem *xbar,
+				int inst, int port)
+{
+	void __iomem *phy = xbar + ((!inst && port) ? 0x124000 : 0x120000);
+	u32 fuse = baikal_usb_efuse(sc, 0x6c);
+	u32 a, b, c, d;
+
+	if ((fuse & BIT(17)) && (fuse & BIT(25)) &&
+	    (fuse & BIT(20)) && (fuse & BIT(28))) {
+		if (inst) {
+			a = (baikal_usb_efuse(sc, 0x44) >> 26) & 0x1f;
+			b = (baikal_usb_efuse(sc, 0x50) >> 16) & 0x3f;
+			c = (baikal_usb_efuse(sc, 0x50) >> 22) & 0x1f;
+			d = (baikal_usb_efuse(sc, 0x50) >> 27) & 0x1f;
+		} else if (port) {
+			a = (baikal_usb_efuse(sc, 0x44) >> 21) & 0x1f;
+			b = (baikal_usb_efuse(sc, 0x54) >> 16) & 0x3f;
+			c = (baikal_usb_efuse(sc, 0x54) >> 22) & 0x1f;
+			d = (baikal_usb_efuse(sc, 0x54) >> 27) & 0x1f;
+		} else {
+			a = (baikal_usb_efuse(sc, 0x44) >> 16) & 0x1f;
+			b = baikal_usb_efuse(sc, 0x54) & 0x3f;
+			c = (baikal_usb_efuse(sc, 0x54) >> 6) & 0x1f;
+			d = (baikal_usb_efuse(sc, 0x54) >> 11) & 0x1f;
+		}
+	} else {
+		a = 0x13;
+		b = 0x28;
+		c = 0x10;
+		d = 0x10;
+	}
+
+	readl(phy + 0x800);
+	writel(0x0000480a, phy + 0x800);
+	readl(phy + 0x814);
+	writel(0x10a01000, phy + 0x814);
+	baikal_usb_rmw(phy, 0x818, 0xff7fffff, 0);
+	writel(readl(phy + 0x800) | 0x00000020, phy + 0x800);
+	baikal_usb_rmw(phy, 0x868, 0xfffbffff, 0);
+	baikal_usb_rmw(phy, 0x804, 0xff07ffff, a << 19);
+	baikal_usb_rmw(phy, 0xb00, 0xffff03ff, b << 10);
+	writel(readl(phy + 0x910) | 0x80000000, phy + 0x910);
+	baikal_usb_rmw(phy, 0x910, 0xe0ffffff, c << 24);
+	writel(readl(phy + 0x914) | 0x80000000, phy + 0x914);
+	baikal_usb_rmw(phy, 0x914, 0xe0ffffff, d << 24);
+	baikal_usb_rmw(phy, 0xa04, 0xff000000, inst ? 0x4e6a72 : 0x506c74);
+	baikal_usb_rmw(phy, 0xa08, 0xf0fedfff, 0x0b012000);
+	baikal_usb_rmw(phy, 0xb14, 0xffff0000, 0x00000190);
+	baikal_usb_rmw(phy, 0xc38, 0xffff0000, 0x00000047);
+	baikal_usb_rmw(phy, 0xc40, 0x0000ffff, 0x00440000);
+	baikal_usb_rmw(phy, 0xa28, 0xfffc01ff, 0x00002000);
+	baikal_usb_rmw(phy, 0xa2c, 0xfffffe00, 0x00000010);
+	baikal_usb_rmw(phy, 0x818, 0xffffff0f, 0x000000a0);
+	baikal_usb_rmw(phy, 0x818, 0xfffffff0, inst ? 7 : (port ? 5 : 4));
+	baikal_usb_rmw(phy, 0x90c, 0xffc0ffff, 0x001e0000);
+}
+
+int ps4sb_baikal_usb_phy_init(struct pci_dev *dev, void __iomem *xbar, int inst)
+{
+	struct ps4sb_dev *sc;
+	struct pci_dev *glue;
+	u32 g = inst ? 0x68 : 0x64;
+	u32 h = inst ? 0x28 : 0x24;
+	int port, ret = 0;
+
+	glue = pci_get_slot(dev->bus, (dev->devfn & ~7) | BAIKAL_FUNC_ID_PCIE);
+	if (!glue)
+		return -ENODEV;
+	sc = pci_get_drvdata(glue);
+	if (!sc) {
+		pci_dev_put(glue);
+		return -EPROBE_DEFER;
+	}
+
+	glue_write32(sc, BAIKAL_USB_GLUE_BASE + g,
+		     glue_read32(sc, BAIKAL_USB_GLUE_BASE + g) | 1);
+	glue_write32(sc, BAIKAL_USB_GLUE_BASE + h,
+		     glue_read32(sc, BAIKAL_USB_GLUE_BASE + h) | 1);
+	glue_write32(sc, BAIKAL_USB_GLUE_BASE + g,
+		     glue_read32(sc, BAIKAL_USB_GLUE_BASE + g) & ~1);
+
+	for (port = 0; port <= (inst ? 0 : 1); port++)
+		baikal_usb_phy_port(sc, xbar, inst, port);
+
+	glue_write32(sc, BAIKAL_USB_GLUE_BASE + h,
+		     glue_read32(sc, BAIKAL_USB_GLUE_BASE + h) & ~1);
+	usleep_range(2000, 2500);
+
+	ret = baikal_usb_slew(xbar + (inst ? 0x120000 : 0x124000));
+	if (!ret && !inst)
+		ret = baikal_usb_slew(xbar + 0x124000);
+	if (ret)
+		goto out;
+
+	if (!inst) {
+		baikal_usb_port_enable(xbar + 0x120000);
+		baikal_usb_port_enable(xbar + 0x124000);
+	}
+
+	writel(readl(xbar + 0x100008) & ~1, xbar + 0x100008);
+	baikal_usb_gconfig(xbar, inst);
+	if (inst)
+		writel(readl(xbar + 0x100004) & ~BIT(2), xbar + 0x100004);
+
+out:
+	pci_dev_put(glue);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(ps4sb_baikal_usb_phy_init);
+
+void ps4sb_baikal_usb_post_reset(void __iomem *xbar, int inst)
+{
+	if (inst) {
+		writel(readl(xbar + 0x100004) & ~BIT(1), xbar + 0x100004);
+		usleep_range(10000, 11000);
+		writel(readl(xbar + 0x100004) | BIT(2), xbar + 0x100004);
+	} else {
+		writel(readl(xbar + 0x100004) & ~BIT(1), xbar + 0x100004);
+		writel(readl(xbar + 0x100004) & ~BIT(17), xbar + 0x100004);
+		usleep_range(20000, 21000);
+	}
+
+	baikal_usb_gconfig(xbar, inst);
+}
+EXPORT_SYMBOL_GPL(ps4sb_baikal_usb_post_reset);
 
 void baikal_free_irqs(unsigned int virq, unsigned int nr_irqs)
 {
