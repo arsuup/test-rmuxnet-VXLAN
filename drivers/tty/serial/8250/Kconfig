@@ -565,6 +565,14 @@ config SERIAL_8250_PXA
 	  applicable to both devicetree and legacy boards, and early console is
 	  part of its support.
 
+config SERIAL_8250_PS4
+	bool "Sony PlayStation 4 southbridge serial ports"
+	depends on SERIAL_8250 && X86_PS4
+	default X86_PS4
+	help
+	  Enable the 8250 serial ports on the PlayStation 4 Baikal
+	  southbridge.
+
 config SERIAL_8250_TEGRA
 	tristate "8250 support for Tegra serial ports"
 	default SERIAL_8250

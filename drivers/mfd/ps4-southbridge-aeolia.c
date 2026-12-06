@@ -664,7 +664,6 @@ static void aeolia_remove(struct pci_dev *dev) {
 	ps4sb_sata_phy_remove(sc);
 	if (sc->icc_pdev)
 		platform_device_unregister(sc->icc_pdev);
-	ps4sb_uart_remove(sc);
 	aeolia_glue_remove(sc);
 
 	if (sc->bar0)
@@ -683,7 +682,6 @@ static int aeolia_suspend(struct pci_dev *dev, pm_message_t state) {
 	sc = pci_get_drvdata(dev);
 
 	ps4sb_icc_suspend(sc, state);
-	ps4sb_uart_suspend(sc, state);
 	aeolia_glue_suspend(sc, state);
 	return 0;
 }
@@ -694,7 +692,6 @@ static int aeolia_resume(struct pci_dev *dev) {
 
 	ps4sb_icc_resume(sc);
 	aeolia_glue_resume(sc);
-	ps4sb_uart_resume(sc);
 	return 0;
 }
 #endif

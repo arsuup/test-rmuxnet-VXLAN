@@ -13,6 +13,7 @@
 #include <asm/msi.h>
 #include <asm/ps4.h>
 #include <linux/mfd/ps4-icc.h>
+#include <linux/platform_data/ps4-uart.h>
 
 #include <linux/mfd/ps4-southbridge.h>
 
@@ -428,6 +429,7 @@ static const struct ps4sb_family baikal_family = {
 
 static int baikal_probe(struct pci_dev *dev, const struct pci_device_id *id) {
 	struct ps4_icc_pdata icc_pdata;
+	struct ps4_uart_pdata uart_pdata;
 	struct ps4sb_dev *sc;
 	int ret;
 
@@ -463,8 +465,15 @@ static int baikal_probe(struct pci_dev *dev, const struct pci_device_id *id) {
 
 	if ((ret = baikal_glue_init(sc)) < 0)
 		goto free_bars;
-	if (ps4sb_uart_init(sc) < 0)
-		sc_err("uart not registered\n");
+	uart_pdata.sb = sc;
+	sc->uart_pdev = platform_device_register_data(&dev->dev, "ps4-uart",
+						      PLATFORM_DEVID_NONE,
+						      &uart_pdata, sizeof(uart_pdata));
+	if (IS_ERR(sc->uart_pdev)) {
+		sc_err("uart not registered: %ld\n", PTR_ERR(sc->uart_pdev));
+		sc->uart_pdev = NULL;
+	}
+
 	icc_pdata.sb = sc;
 	sc->icc_pdev = platform_device_register_data(&dev->dev, "ps4-icc",
 						     PLATFORM_DEVID_NONE,
@@ -482,7 +491,8 @@ static int baikal_probe(struct pci_dev *dev, const struct pci_device_id *id) {
 	return 0;
 
 remove_uart:
-	ps4sb_uart_remove(sc);
+	if (sc->uart_pdev)
+		platform_device_unregister(sc->uart_pdev);
 	baikal_glue_remove(sc);
 free_bars:
 	if (sc->bar0)
@@ -504,9 +514,10 @@ static void baikal_remove(struct pci_dev *dev) {
 	WRITE_ONCE(ps4sb_initialized, false);
 	ps4sb_children_remove(sc);
 	ps4sb_sata_phy_remove(sc);
+	if (sc->uart_pdev)
+		platform_device_unregister(sc->uart_pdev);
 	if (sc->icc_pdev)
 		platform_device_unregister(sc->icc_pdev);
-	ps4sb_uart_remove(sc);
 	baikal_glue_remove(sc);
 
 	if (sc->bar0)
@@ -525,7 +536,6 @@ static int baikal_suspend(struct pci_dev *dev, pm_message_t state) {
 	sc = pci_get_drvdata(dev);
 
 	ps4sb_icc_suspend(sc, state);
-	ps4sb_uart_suspend(sc, state);
 	baikal_glue_suspend(sc, state);
 	return 0;
 }
@@ -536,7 +546,6 @@ static int baikal_resume(struct pci_dev *dev) {
 
 	ps4sb_icc_resume(sc);
 	baikal_glue_resume(sc);
-	ps4sb_uart_resume(sc);
 	return 0;
 }
 #endif
