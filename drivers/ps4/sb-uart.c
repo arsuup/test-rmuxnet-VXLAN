@@ -2,7 +2,7 @@
 #include <linux/serial_core.h>
 #include <linux/serial_reg.h>
 
-#include "ps4sb.h"
+#include <linux/mfd/ps4-southbridge.h>
 #ifdef CONFIG_SERIAL_8250
 int ps4sb_uart_init(struct ps4sb_dev *sc)
 {

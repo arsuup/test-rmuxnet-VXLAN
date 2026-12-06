@@ -40,7 +40,7 @@
 
 #ifdef CONFIG_X86_PS4
 #include <asm/ps4.h>
-#include "../../../ps4/ps4sb.h"
+#include <linux/mfd/ps4-southbridge.h>
 #endif
 
 #include "sky2.h"

@@ -7,7 +7,7 @@
 
 #include <asm/ps4.h>
 
-#include "ps4sb.h"
+#include <linux/mfd/ps4-southbridge.h>
 
 #define ICC_MAX_READ_DATA 0xff
 #define ICC_MAX_WRITE_DATA 0xf8

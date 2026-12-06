@@ -15,7 +15,7 @@
 #include <asm/ps4.h>
 #include <linux/mfd/ps4-icc.h>
 
-#include "ps4sb.h"
+#include <linux/mfd/ps4-southbridge.h>
 
 
 #define     MSI_DATA_VECTOR_SHIFT	0
