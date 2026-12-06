@@ -14,7 +14,7 @@
 #include <linux/mfd/ps4-icc.h>
 #include <linux/platform_device.h>
 #include <asm/ps4.h>
-#include <linux/mfd/ps4-southbridge.h>
+#include "ps4-southbridge.h"
 
 
 static struct ps4sb_dev *icc_sc;
@@ -604,7 +604,10 @@ int ps4sb_icc_init(struct ps4sb_dev *sc, struct platform_device *pdev)
 		.byte_regs	= f->rtc_byte_regs,
 		.epoch		= f->rtc_epoch,
 	};
-	struct ps4_i2c_pdata i2c_pdata = { .sb = sc };
+	struct ps4_i2c_pdata i2c_pdata = {
+		.data_off	= f->i2c_data_off,
+		.err_off	= f->i2c_err_off,
+	};
 	struct mfd_cell cells[] = {
 		{
 			.name		= "ps4-i2c",

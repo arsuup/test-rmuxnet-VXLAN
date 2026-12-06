@@ -15,7 +15,7 @@
 #include <linux/mfd/ps4-icc.h>
 #include <linux/platform_data/ps4-uart.h>
 
-#include <linux/mfd/ps4-southbridge.h>
+#include "ps4-southbridge.h"
 
 #define AEOLIA_REG_CHIPID_0		0x1104
 #define AEOLIA_REG_CHIPID_1		0x1108
@@ -427,6 +427,7 @@ static int baikal_probe(struct pci_dev *dev, const struct pci_device_id *id) {
 	struct ps4_icc_pdata icc_pdata;
 	struct ps4_uart_pdata uart_pdata;
 	struct ps4sb_dev *sc;
+	unsigned int i;
 	int ret;
 
 	dev_dbg(&dev->dev, "baikal_probe()\n");
@@ -461,7 +462,19 @@ static int baikal_probe(struct pci_dev *dev, const struct pci_device_id *id) {
 
 	if ((ret = baikal_glue_init(sc)) < 0)
 		goto free_bars;
-	uart_pdata.sb = sc;
+	uart_pdata.uartclk = sc->family->uart_clock;
+	uart_pdata.count = sc->family->uart_count;
+	uart_pdata.regshift = 2;
+	for (i = 0; i < sc->family->uart_count; i++) {
+		u32 off = sc->family->uart_base + (i << 12);
+
+		uart_pdata.port[i].mapbase =
+			pci_resource_start(dev, sc->family->uart_bar) + off;
+		uart_pdata.port[i].membase =
+			ps4sb_bar(sc, sc->family->uart_bar) + off;
+		uart_pdata.port[i].irq =
+			ps4sb_irqnum(sc, sc->family->uart_subfunc + i);
+	}
 	sc->uart_pdev = platform_device_register_data(&dev->dev, "ps4-uart",
 						      PLATFORM_DEVID_NONE,
 						      &uart_pdata, sizeof(uart_pdata));
