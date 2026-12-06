@@ -505,6 +505,15 @@ if CRYPTO_DEV_CCP
 	source "drivers/crypto/ccp/Kconfig"
 endif
 
+config CRYPTO_DEV_PS4_CCP
+	bool "Sony PlayStation 4 SAMU CCP XTS-AES"
+	depends on X86_PS4
+	depends on DRM_AMDGPU=y
+	default X86_PS4
+	help
+	  Enable the PlayStation 4 SAMU CCP XTS-AES block and the ps4crypt
+	  device mapper target. It uses the SAMU mapping provided by amdgpu.
+
 config CRYPTO_DEV_MXS_DCP
 	tristate "Support for Freescale MXS DCP"
 	depends on (ARCH_MXS || ARCH_MXC)
