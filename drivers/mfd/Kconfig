@@ -20,6 +20,16 @@ config MFD_CS5535
 	  This is the core driver for CS5535/CS5536 MFD functions.  This is
 	  necessary for using the board's GPIO and MFGPT functionality.
 
+config MFD_PS4_ICC
+	bool "Sony PlayStation 4 southbridge ICC"
+	depends on X86_PS4
+	default X86_PS4
+	select MFD_CORE
+	help
+	  This is the ICC mailbox core for the PlayStation 4 Aeolia, Belize
+	  and Baikal southbridges. It registers the I2C, RTC, fan, LED,
+	  buzzer and power button child devices.
+
 config MFD_ADP5585
 	tristate "Analog Devices ADP5585 keypad decoder and I/O expander driver"
 	select MFD_CORE

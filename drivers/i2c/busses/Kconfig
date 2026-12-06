@@ -1569,6 +1569,18 @@ config SCx200_ACB
 	  This support is also available as a module.  If so, the module
 	  will be called scx200_acb.
 
+config I2C_PS4_ICC
+	tristate "Sony PlayStation 4 southbridge ICC I2C adapter"
+	depends on I2C && X86_PS4 && MFD_PS4_ICC
+	default X86_PS4
+	help
+	  This enables the I2C adapter on the PlayStation 4 Aeolia, Belize
+	  and Baikal southbridges. The adapter sends SMBus transactions
+	  through the southbridge ICC mailbox.
+
+	  This driver can also be built as a module. If so, the module will
+	  be called i2c-ps4-icc.
+
 config I2C_OPAL
 	tristate "IBM OPAL I2C driver"
 	depends on PPC_POWERNV
