@@ -13,6 +13,7 @@
 #include <asm/msi.h>
 
 #include <asm/ps4.h>
+#include <linux/mfd/ps4-icc.h>
 
 #include "ps4sb.h"
 
@@ -557,17 +558,6 @@ static int aeolia_glue_resume(struct ps4sb_dev *sc) {
 #endif
 
 
-int ps4sb_uart_init(struct ps4sb_dev *sc);
-int ps4sb_icc_init(struct ps4sb_dev *sc);
-void ps4sb_uart_remove(struct ps4sb_dev *sc);
-void ps4sb_icc_remove(struct ps4sb_dev *sc);
-#ifdef CONFIG_PM
-void ps4sb_uart_suspend(struct ps4sb_dev *sc, pm_message_t state);
-void ps4sb_icc_suspend(struct ps4sb_dev *sc, pm_message_t state);
-void ps4sb_uart_resume(struct ps4sb_dev *sc);
-void ps4sb_icc_resume(struct ps4sb_dev *sc);
-#endif
-
 /* From arch/x86/platform/ps4/ps4.c */
 
 static const struct ps4sb_family aeolia_family = {
@@ -590,6 +580,7 @@ static const struct ps4sb_family aeolia_family = {
 };
 
 static int aeolia_probe(struct pci_dev *dev, const struct pci_device_id *id) {
+	struct ps4_icc_pdata icc_pdata;
 	struct ps4sb_dev *sc;
 	int ret;
 
@@ -629,9 +620,17 @@ static int aeolia_probe(struct pci_dev *dev, const struct pci_device_id *id) {
 
 	if ((ret = aeolia_glue_init(sc)) < 0)
 		goto free_bars;
-	if ((ret = ps4sb_icc_init(sc)) < 0)
+
+	icc_pdata.sb = sc;
+	sc->icc_pdev = platform_device_register_data(&dev->dev, "ps4-icc",
+						     PLATFORM_DEVID_NONE,
+						     &icc_pdata, sizeof(icc_pdata));
+	if (IS_ERR(sc->icc_pdev)) {
+		ret = PTR_ERR(sc->icc_pdev);
+		sc->icc_pdev = NULL;
 		goto remove_glue;
-	ps4sb_rtc_add(sc);
+	}
+
 	if (dev->device == PCI_DEVICE_ID_SONY_BELIZE_PCIE) {
 		ps4sb_sata_phy_add(sc, AEOLIA_FUNC_ID_AHCI, 5, PS4_SATA_PHY_BELIZE);
 		ps4sb_sata_phy_add(sc, AEOLIA_FUNC_ID_XHCI, 2, PS4_SATA_PHY_BELIZE);
@@ -663,7 +662,8 @@ static void aeolia_remove(struct pci_dev *dev) {
 	WRITE_ONCE(ps4sb_initialized, false);
 	ps4sb_children_remove(sc);
 	ps4sb_sata_phy_remove(sc);
-	ps4sb_icc_remove(sc);
+	if (sc->icc_pdev)
+		platform_device_unregister(sc->icc_pdev);
 	ps4sb_uart_remove(sc);
 	aeolia_glue_remove(sc);
 

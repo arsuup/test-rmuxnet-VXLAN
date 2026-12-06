@@ -12,6 +12,7 @@
 
 #include <asm/msi.h>
 #include <asm/ps4.h>
+#include <linux/mfd/ps4-icc.h>
 
 #include "ps4sb.h"
 
@@ -426,6 +427,7 @@ static const struct ps4sb_family baikal_family = {
 };
 
 static int baikal_probe(struct pci_dev *dev, const struct pci_device_id *id) {
+	struct ps4_icc_pdata icc_pdata;
 	struct ps4sb_dev *sc;
 	int ret;
 
@@ -463,9 +465,16 @@ static int baikal_probe(struct pci_dev *dev, const struct pci_device_id *id) {
 		goto free_bars;
 	if (ps4sb_uart_init(sc) < 0)
 		sc_err("uart not registered\n");
-	if ((ret = ps4sb_icc_init(sc)) < 0)
+	icc_pdata.sb = sc;
+	sc->icc_pdev = platform_device_register_data(&dev->dev, "ps4-icc",
+						     PLATFORM_DEVID_NONE,
+						     &icc_pdata, sizeof(icc_pdata));
+	if (IS_ERR(sc->icc_pdev)) {
+		ret = PTR_ERR(sc->icc_pdev);
+		sc->icc_pdev = NULL;
 		goto remove_uart;
-	ps4sb_rtc_add(sc);
+	}
+
 	ps4sb_sata_phy_add(sc, BAIKAL_FUNC_ID_AHCI, 0, PS4_SATA_PHY_BAIKAL);
 	ps4sb_sata_phy_add(sc, BAIKAL_FUNC_ID_XHCI, 2, PS4_SATA_PHY_BAIKAL);
 
@@ -495,7 +504,8 @@ static void baikal_remove(struct pci_dev *dev) {
 	WRITE_ONCE(ps4sb_initialized, false);
 	ps4sb_children_remove(sc);
 	ps4sb_sata_phy_remove(sc);
-	ps4sb_icc_remove(sc);
+	if (sc->icc_pdev)
+		platform_device_unregister(sc->icc_pdev);
 	ps4sb_uart_remove(sc);
 	baikal_glue_remove(sc);
 

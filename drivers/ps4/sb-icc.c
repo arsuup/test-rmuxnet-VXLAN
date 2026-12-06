@@ -10,6 +10,9 @@
 #include <linux/reboot.h>
 #include <linux/spinlock.h>
 #include <linux/workqueue.h>
+#include <linux/mfd/core.h>
+#include <linux/mfd/ps4-icc.h>
+#include <linux/platform_device.h>
 #include <asm/ps4.h>
 #include "ps4sb.h"
 
@@ -591,8 +594,33 @@ static const struct file_operations icc_fops = {
 	.unlocked_ioctl = icc_ioctl,
 };
 
-int ps4sb_icc_init(struct ps4sb_dev *sc)
+int ps4sb_icc_init(struct ps4sb_dev *sc, struct platform_device *pdev)
 {
+	const struct ps4sb_family *f = sc->family;
+	void __iomem *rtc_base = ps4sb_bar(sc, f->rtc_bar);
+	struct ps4_rtc_pdata rtc_pdata = {
+		.regs		= rtc_base + f->rtc_reg,
+		.status		= f->rtc_status ? rtc_base + f->rtc_status : NULL,
+		.byte_regs	= f->rtc_byte_regs,
+		.epoch		= f->rtc_epoch,
+	};
+	struct ps4_i2c_pdata i2c_pdata = { .sb = sc };
+	struct mfd_cell cells[] = {
+		{
+			.name		= "ps4-i2c",
+			.platform_data	= &i2c_pdata,
+			.pdata_size	= sizeof(i2c_pdata),
+		},
+		{
+			.name		= "ps4-rtc",
+			.platform_data	= &rtc_pdata,
+			.pdata_size	= sizeof(rtc_pdata),
+		},
+		{ .name = "ps4-fan" },
+		{ .name = "ps4-led" },
+		{ .name = "ps4-buzzer" },
+		{ .name = "ps4-pwrbutton" },
+	};
 	int ret;
 	unsigned int mem_devfn = PCI_DEVFN(PCI_SLOT(sc->pdev->devfn), PS4SB_FUNC_ID_MEM);
 	struct pci_dev *mem_dev;
@@ -658,19 +686,16 @@ int ps4sb_icc_init(struct ps4sb_dev *sc)
 		  sc->icc.regs + ICC_REG_IRQ_MASK);
 	mutex_unlock(&icc_mutex);
 
-	ret = icc_i2c_init(sc);
-	if (ret) {
-		sc_err("icc: i2c init failed: %d\n", ret);
-		goto unassign_global;
-	}
 	icc_wlan_power_on();
 	if (sc->family->icc_usb_power)
 		icc_usb_power_on();
 
-	ps4sb_child_add(sc, "ps4-pwrbutton", NULL, 0);
-	ps4sb_child_add(sc, "ps4-buzzer", NULL, 0);
-	ps4sb_child_add(sc, "ps4-fan", NULL, 0);
-	ps4sb_child_add(sc, "ps4-led", NULL, 0);
+	ret = mfd_add_devices(&pdev->dev, PLATFORM_DEVID_NONE, cells,
+			      ARRAY_SIZE(cells), NULL, 0, NULL);
+	if (ret) {
+		sc_err("icc: failed to add child devices: %d\n", ret);
+		goto unassign_global;
+	}
 
 	do_icc_init();
 	icc_sys_off = register_sys_off_handler(SYS_OFF_MODE_POWER_OFF,
@@ -735,9 +760,8 @@ put_mem_dev:
 	return ret;
 }
 
-void ps4sb_icc_remove(struct ps4sb_dev *sc)
+void ps4sb_icc_remove(struct ps4sb_dev *sc, struct platform_device *pdev)
 {
-	sc_err("ps4sb_icc_remove: shouldn't normally be called\n");
 	if (icc_chrdev_registered) {
 #ifdef CONFIG_PS4_ICCNODE
 		if (icc_device) {
@@ -760,7 +784,7 @@ void ps4sb_icc_remove(struct ps4sb_dev *sc)
 		unregister_sys_off_handler(icc_sys_off);
 		icc_sys_off = NULL;
 	}
-	icc_i2c_remove(sc);
+	mfd_remove_devices(&pdev->dev);
 	mutex_lock(&icc_mutex);
 	iowrite32(0, sc->icc.regs + ICC_REG_IRQ_MASK);
 	icc_sc = NULL;
@@ -782,3 +806,30 @@ void ps4sb_icc_resume(struct ps4sb_dev *sc)
 {
 }
 #endif
+
+static int ps4_icc_probe(struct platform_device *pdev)
+{
+	struct ps4_icc_pdata *pdata = dev_get_platdata(&pdev->dev);
+
+	if (!pdata || !pdata->sb)
+		return -EINVAL;
+
+	return ps4sb_icc_init(pdata->sb, pdev);
+}
+
+static void ps4_icc_remove(struct platform_device *pdev)
+{
+	struct ps4_icc_pdata *pdata = dev_get_platdata(&pdev->dev);
+
+	if (pdata && pdata->sb)
+		ps4sb_icc_remove(pdata->sb, pdev);
+}
+
+static struct platform_driver ps4_icc_driver = {
+	.probe	= ps4_icc_probe,
+	.remove	= ps4_icc_remove,
+	.driver	= {
+		.name = "ps4-icc",
+	},
+};
+module_platform_driver(ps4_icc_driver);

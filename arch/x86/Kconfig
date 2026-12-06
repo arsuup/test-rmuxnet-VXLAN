@@ -609,6 +609,7 @@ config X86_PS4
 	depends on X86_64
 	depends on X86_EXTENDED_PLATFORM
 	depends on PCI
+	select MFD_CORE
 	help
 	  Select to include support for the Sony PlayStation 4 game console.
 
