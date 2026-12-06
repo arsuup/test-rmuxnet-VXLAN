@@ -613,13 +613,6 @@ config X86_PS4
 	help
 	  Select to include support for the Sony PlayStation 4 game console.
 
-config PS4_ICCNODE
-	bool "PS4 /dev/icc character device node"
-	depends on X86_PS4
-	default y
-	help
-	  Enable userspace /dev/icc character device node and ioctl interface.
-
 config X86_VSMP
 	bool "ScaleMP vSMP"
 	select HYPERVISOR_GUEST

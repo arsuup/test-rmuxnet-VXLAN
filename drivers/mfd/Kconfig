@@ -40,6 +40,14 @@ config MFD_PS4_ICC
 	  and Baikal southbridges. It registers the I2C, RTC, fan, LED,
 	  buzzer and power button child devices.
 
+config PS4_ICCNODE
+	bool "PS4 /dev/icc character device node"
+	depends on MFD_PS4_ICC
+	default y
+	help
+	  Enable the userspace /dev/icc character device node and ioctl
+	  interface.
+
 config MFD_ADP5585
 	tristate "Analog Devices ADP5585 keypad decoder and I/O expander driver"
 	select MFD_CORE
