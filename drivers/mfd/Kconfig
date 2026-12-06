@@ -20,9 +20,19 @@ config MFD_CS5535
 	  This is the core driver for CS5535/CS5536 MFD functions.  This is
 	  necessary for using the board's GPIO and MFGPT functionality.
 
+config MFD_PS4_SOUTHBRIDGE
+	bool "Sony PlayStation 4 southbridge"
+	depends on X86_PS4
+	default X86_PS4
+	select MFD_CORE
+	help
+	  This is the PCI glue for the PlayStation 4 Aeolia, Belize and
+	  Baikal southbridges. It sets up the MSI IRQ domains and registers
+	  the ICC, UART, RTC and SATA PHY child devices.
+
 config MFD_PS4_ICC
 	bool "Sony PlayStation 4 southbridge ICC"
-	depends on X86_PS4
+	depends on X86_PS4 && MFD_PS4_SOUTHBRIDGE
 	default X86_PS4
 	select MFD_CORE
 	help
