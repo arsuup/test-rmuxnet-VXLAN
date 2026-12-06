@@ -21,10 +21,6 @@
 #define AEOLIA_REG_CHIPID_1		0x1108
 #define AEOLIA_REG_CHIPREV		0x110c
 
-static const int subfuncs_per_func[BAIKAL_NUM_FUNCS] = {
-	2, 1, 1, 1, 31, 2, 3, 3
-};
-
 static void baikal_msi_domain_set_desc(msi_alloc_info_t *arg, struct msi_desc *desc);
 
 static u32 glue_read32(struct ps4sb_dev *sc, u32 offset) {
