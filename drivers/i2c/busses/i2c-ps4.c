@@ -14,7 +14,7 @@
 #define ICC_REPLY_HEADER_SIZE 0x14
 
 u32 icc_i2c_functionality(struct i2c_adapter *adap);
-int icc_i2c_init(struct ps4sb_dev *sc);
+int icc_i2c_init(struct platform_device *pdev, struct ps4sb_dev *sc);
 void icc_i2c_remove(struct ps4sb_dev *sc);
 
 
@@ -143,7 +143,7 @@ static const struct i2c_algorithm icc_i2c_algo = {
 };
 
 
-int icc_i2c_init(struct ps4sb_dev *sc)
+int icc_i2c_init(struct platform_device *pdev, struct ps4sb_dev *sc)
 {
 	struct i2c_adapter *i2c;
 	int ret;
@@ -152,7 +152,7 @@ int icc_i2c_init(struct ps4sb_dev *sc)
 	i2c->owner = THIS_MODULE;
 	i2c->algo = &icc_i2c_algo;
 	i2c->algo_data = NULL;
-	i2c->dev.parent = &sc->pdev->dev;
+	i2c->dev.parent = &pdev->dev;
 	strscpy(i2c->name, "icc", sizeof(i2c->name));
 	i2c_set_adapdata(i2c, sc);
 	ret = i2c_add_adapter(i2c);
@@ -175,7 +175,7 @@ static int ps4_i2c_probe(struct platform_device *pdev)
 	if (!pdata || !pdata->sb)
 		return -EINVAL;
 
-	return icc_i2c_init(pdata->sb);
+	return icc_i2c_init(pdev, pdata->sb);
 }
 
 static void ps4_i2c_remove(struct platform_device *pdev)
