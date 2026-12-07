@@ -49,7 +49,6 @@ static char ps4_serial[20];
 static char ps4_sku[20];
 static char ps4_model[64];
 static char ps4_family[32];
-static char ps4_product_ver[20];
 static char ps4_sb_rev[20];
 
 static void __iomem *ps4_sf_low;
@@ -159,10 +158,6 @@ static void __init ps4_set_model(const char *base)
 	strlcat(ps4_model, base, sizeof(ps4_model));
 	strlcat(ps4_model, " ", sizeof(ps4_model));
 	strlcat(ps4_model, ps4_southbridge_name(), sizeof(ps4_model));
-	if (ps4_sku[0]) {
-		strlcat(ps4_model, " ", sizeof(ps4_model));
-		strlcat(ps4_model, ps4_sku, sizeof(ps4_model));
-	}
 	strscpy(ps4_family, base, sizeof(ps4_family));
 }
 
@@ -258,12 +253,6 @@ static void __init ps4_dmi_ids(void)
 	memcpy(ps4_sku, buf + 17, n);
 	ps4_sku[n] = '\0';
 
-	for (n = 0; n < sizeof(ps4_sku) && ps4_sku[n] && ps4_sku[n] != ' '; n++)
-		;
-	if (n && n < sizeof(ps4_product_ver)) {
-		memcpy(ps4_product_ver, ps4_sku, n);
-		ps4_product_ver[n] = '\0';
-	}
 
 	switch (ps4_sku[4]) {
 	case '1':
@@ -321,7 +310,7 @@ void __init ps4_dmi_populate(const char *ident[DMI_STRING_MAX])
 	if (ps4_sku[0])
 		ident[DMI_PRODUCT_SKU] = ps4_sku;
 
-	ident[DMI_PRODUCT_VERSION] = ps4_product_ver[0] ? ps4_product_ver : "1.0";
+	ident[DMI_PRODUCT_VERSION] = ps4_sku[0] ? ps4_sku : "1.0";
 	ident[DMI_BOARD_VERSION] = ps4_sb_rev[0] ? ps4_sb_rev : "1.0";
 	ident[DMI_CHASSIS_VERSION] = "1.0";
 }
