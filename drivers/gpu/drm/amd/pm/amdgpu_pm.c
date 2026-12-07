@@ -36,6 +36,9 @@
 #include <linux/string_choices.h>
 #include <linux/units.h>
 #include <asm/processor.h>
+#ifdef CONFIG_X86_PS4
+#include <asm/ps4.h>
+#endif
 
 #define MAX_NUM_OF_FEATURES_PER_SUBSET		8
 #define MAX_NUM_OF_SUBSETS			8
@@ -4726,6 +4729,83 @@ err_out:
 	return ret;
 }
 
+#ifdef CONFIG_X86_PS4
+#define PS4_ICC_TEMP_MAJOR	0x0B
+#define PS4_ICC_TEMP_MINOR	0x01
+
+static umode_t ps4_hwmon_is_visible(const void *data,
+				    enum hwmon_sensor_types type,
+				    u32 attr, int channel)
+{
+	if (type != hwmon_temp || channel != 0)
+		return 0;
+	switch (attr) {
+	case hwmon_temp_input:
+	case hwmon_temp_label:
+		return 0444;
+	default:
+		return 0;
+	}
+}
+
+static int ps4_hwmon_read(struct device *dev, enum hwmon_sensor_types type,
+			  u32 attr, int channel, long *val)
+{
+	u8 reply[0x10];
+	int ret;
+
+	if (type != hwmon_temp || channel != 0 || attr != hwmon_temp_input)
+		return -EOPNOTSUPP;
+	memset(reply, 0, sizeof(reply));
+	ret = ps4sb_icc_cmd(PS4_ICC_TEMP_MAJOR, PS4_ICC_TEMP_MINOR,
+			    NULL, 0, reply, sizeof(reply));
+	if (ret < 0)
+		return ret;
+	if (reply[0] != 0)
+		return -EIO;
+	*val = (long)reply[3] * 1000L;
+	return 0;
+}
+
+static int ps4_hwmon_read_string(struct device *dev,
+				 enum hwmon_sensor_types type,
+				 u32 attr, int channel, const char **str)
+{
+	if (type != hwmon_temp || channel != 0 || attr != hwmon_temp_label)
+		return -EOPNOTSUPP;
+	*str = "edge";
+	return 0;
+}
+
+static const struct hwmon_ops ps4_hwmon_ops = {
+	.is_visible = ps4_hwmon_is_visible,
+	.read = ps4_hwmon_read,
+	.read_string = ps4_hwmon_read_string,
+};
+
+static const struct hwmon_channel_info * const ps4_hwmon_info[] = {
+	HWMON_CHANNEL_INFO(temp, HWMON_T_INPUT | HWMON_T_LABEL),
+	NULL
+};
+
+static const struct hwmon_chip_info ps4_hwmon_chip_info = {
+	.ops = &ps4_hwmon_ops,
+	.info = ps4_hwmon_info,
+};
+
+static int amdgpu_ps4_hwmon_register(struct amdgpu_device *adev)
+{
+	struct device *hwmon;
+
+	hwmon = hwmon_device_register_with_info(adev->dev, DRIVER_NAME, adev,
+						&ps4_hwmon_chip_info, NULL);
+	if (IS_ERR(hwmon))
+		return PTR_ERR(hwmon);
+	adev->pm.int_hwmon_dev = hwmon;
+	return 0;
+}
+#endif
+
 int amdgpu_pm_sysfs_init(struct amdgpu_device *adev)
 {
 	enum amdgpu_sriov_vf_mode mode;
@@ -4737,6 +4817,15 @@ int amdgpu_pm_sysfs_init(struct amdgpu_device *adev)
 		return 0;
 
 	INIT_LIST_HEAD(&adev->pm.pm_attr_list);
+
+#ifdef CONFIG_X86_PS4
+	if (adev->asic_type == CHIP_LIVERPOOL ||
+	    adev->asic_type == CHIP_GLADIUS) {
+		ret = amdgpu_ps4_hwmon_register(adev);
+		if (ret)
+			dev_warn(adev->dev, "PS4 hwmon register failed: %d\n", ret);
+	}
+#endif
 
 	if (adev->pm.dpm_enabled == 0)
 		return 0;
