@@ -135,7 +135,7 @@ in it he says the 6.15.4 kernel got "every available option geared toward gaming
 
 so 7.2.11 was still not done on november 6, "migrated" on november 10, then 7.3 got skipped completely, and 7.4-rc1 shows up two days after our 7.3.3. the name still says crashniels, and crashniels still has no public 7.x ps4 tree. and still no source 🤣
 
-i cant prove he used our source. there is nothing of his to compare it against. but going from 7.2.11 to 7.4-rc1 in two days, skipping 7.3, all by himself? no fucking way he jumps that high.
+going from 7.2.11 to 7.4-rc1 in two days, skipping 7.3, all by himself? no fucking way he jumps that high. and now there is something to compare against, see "the 7.4-rc1 bzImage" below.
 
 on november 12 GOAT asked him the same thing: how did he move crashniels 6.15 to 7.4 and deal with the old bridge hooks that are gone in 7.3. he also asked for a boot log or the bzImage.
 
@@ -145,13 +145,86 @@ that question is real. in upstream 7.2 `struct drm_bridge_funcs` still has `enab
 
 ![no comment](docs/kheops-no-comment.png)
 
-he did not post a boot log or the bzImage.
+he did not post a boot log. the bzImage came two days later, see below.
 
 like the guy just asked how he did it and he thinks its an insult or what?????? this lowk makes no sense lmao
 
+## The 7.4-rc1 bzImage
+
+two days later saya shared the kernel itself: `7.4.0-rc1.src-crashniels-KHEOPS-FullLTO-v2.1_ntsync.zip`. inside are a `bzImage`, a `.config`, a screenshot and two text files. no source again.
+
+the bzImage says `7.4.0-rc1.src-crashniels-KHEOPS-FullLTO-v2.1_ntsync (saya@darkstorm-ps4)`, built with debian clang 19.1.7 on november 14 at 11:27.
+
+his own release notes say how it was made:
+
+> MIGRATION par saya des patchs ps4 du kernel source 6.15.4 crashniels aeolia-belize PS4 kernel 6.15.4 ps4 vers le kernel 7.4-rc1 ps4 avec 2 IA , visual studio code et gemini
+
+(migration by saya of the ps4 patches from the 6.15.4 crashniels kernel to 7.4-rc1, with 2 ais, visual studio code and gemini). this is the same saya who wrote "nous on n'utilise pas l'ia" in may, see below.
+
+![7.4-rc1 zip](docs/kheops-74rc1-zip.png)
+
+so i took it apart the same way as the 6.15.4 builds. i compared every string in it against crashniels public tree, all his branches, upstream and every version of my tree. then i opened the matching functions in ghidra.
+
+### my liverpool clock driver
+
+`liverpool_clk.c` is mine. it forces the gpu clock divider when the gpu starts, on liverpool and gladius. i added it in march 2026 (`amdgpu: add the liverpool and gladius sclk force driver`). it does not exist in any crashniels branch, and it is not in his own 6.15.4 builds.
+
+his 7.4-rc1 has it:
+
+- 9 of its log lines, word for word, like `Liverpool CLK: SPLL unlock sticky set (0x%08x)`
+- the function is mine step by step: the same 8 smc registers read in the same order, the same masks, the same 1000 loop waits with 10 us delays, the same new divider value, the same timeout error
+- even my april fix to its wait loop is in there
+- its called from the same place as in my tree, at the end of `cik_common_hw_init`, only on liverpool and gladius
+
+![liverpool clk in ghidra](docs/kheops-74rc1-clk.png)
+
+### my bridge fixes
+
+in april i fixed hotplug and the enable and disable paths of the ps4 hdmi bridge (`amdgpu: ps4_bridge: fix hotplug, detect and the crtc paths`). none of this is in any crashniels branch. his 7.4-rc1 has it:
+
+- the enabled and enabling checks in pre_enable, enable and disable, with my log lines word for word: `ps4_bridge_pre_enable (already enabled/enabling, skip)`, `ps4_bridge_enable (already enabled/enabling, skip)` and `ps4_bridge_disable (already disabled, skip)`
+- my post_disable. crashniels post_disable is empty. mine resets the whole bridge and clears the mode, and so does his, down to the same reset value. the log line is mine too: `Failed to reset bridge in post_disable`
+- my bridge register code: `PS4 bridge already registered for a different connector`, and my cleanup function `ps4_bridge_clear_global`. its name is in his binary
+
+![post_disable in ghidra](docs/kheops-74rc1-postdisable.png)
+
+and my hdcp fix. crashniels writes the hdcp disable value into the reset register by mistake. i fixed it in that commit, it now goes to the hdcp register. his own 6.15.4 still has the crashniels bug. his 7.4-rc1 has my fix, at the exact same spot:
+
+![hdcp before and after](docs/kheops-hdcp-6154-vs-74rc1.png)
+
+the full 7.4-rc1 pre_enable in ghidra, my fix boxed in the disassembly and the decompile:
+
+![pre_enable in ghidra](docs/kheops-74rc1-hdcp.png)
+
+two of those log lines had that exact wording in my tree only from april 10 to april 26. after that i changed them. his copy has the april wording.
+
+the same bridge code is also in the 7.2.3 "Flawless" kernel from september 5, see below.
+
+### what is his
+
+7.4 removed the old `pre_enable`, `enable`, `disable` and `post_disable` bridge hooks. thats the question GOAT asked. our 7.3 port adds them back.
+
+his answer is 4 tiny new functions. one gets the hdmi mode from the new atomic state, saves it, then jumps into my pre_enable. the other 3 just jump into my enable, disable and post_disable. the code that really drives the bridge under them is mine.
+
+so thats why it was "no comment".
+
+the `.config` is his own too. its his 6.15.4 config carried over with 9 options changed.
+
+### what is not in it
+
+he took parts, not the whole tree. only my bridge file, my clock driver and the call to it:
+
+- no edid. the bridge still does not read your tv, his fastfetch still says `HDMI-A-0`. the edid reading is in the same april commit, he left it out
+- no hardware video, no liverpool uvd or vce firmware
+- no baikal
+- no wifi driver. the 9 mt7668 firmware blobs are still built in, but nothing uses them
+- none of my other drivers: fan, led, buzzer, cpufreq, ccp, samu crypto, banner
+
+and still no source, so he cant even say which of my commits he used.
+
 ## Moving the kernel forward
 
-KHEOPS is still on the 6.15.4 crashniels base, saya says so himself above. these are the public branches we moved forward from that same base, in [sony-jaguar-devs/ps4-linux](https://github.com/sony-jaguar-devs/ps4-linux) and [rmuxnet/linux](https://github.com/rmuxnet/linux):
+KHEOPS sat on the 6.15.4 crashniels base for months, saya says so himself above. its 7.4-rc1 is those same 6.15.4 patches moved up with ai, plus my code. these are the branches we moved forward from that same base, one kernel at a time. they were public on github in sony-jaguar-devs/ps4-linux and rmuxnet/linux until the github account went down. this tree, with its full history, is public on [gitlab.com/rmuxnet/linux](https://gitlab.com/rmuxnet/linux):
 
 | kernel | branch |
 |---|---|
@@ -164,7 +237,7 @@ KHEOPS is still on the 6.15.4 crashniels base, saya says so himself above. these
 | 7.0 | `7.0-Clean` |
 | 7.0.8 | `aeolia-belize/7.0.8-Stable`, `baikal/7.0.8-Stable` |
 | 7.1.3 to 7.1.7 | `zaebiz/7.1.3-Stable`, `zaebiz/7.1.6-Stable`, `zaebiz/7.1.7-Stable` |
-| 7.3.3 | `ps4/7.3.3`, this tree |
+| 7.3.3 | [`ps4/7.3.3`](https://gitlab.com/rmuxnet/linux/-/tree/ps4/7.3.3), this tree |
 
 every step means the ps4 drivers have to build and boot on the new kernel again. for example `drm/amdgpu: fix ps4_bridge attach callback signature for 6.18` on march 15 2026. all of this has my name on the commits, or my teams lol.
 
@@ -328,6 +401,90 @@ on november 1 MSI_Ins_Dir from their side wrote "our team doesn't have Baikal, a
 
 ![all southbridges](docs/kheops-msi-all-sb.png)
 
+## Baikal on youtube
+
+saya answers ps4 linux questions in the comments of his youtube shorts, like [this one](https://www.youtube.com/shorts/Mbe-a06jxoc). youtube only shows "x months ago" on old comments, so the months below are rough.
+
+what he said about a baikal 7.x kernel:
+
+| when | what saya said |
+|---|---|
+| around august | "I will release Baikal 7.x bzImages as soon as I have clarified a few points" |
+| around september | there are 7.x bzImages going around, "je ne les valide pas" (i dont validate them) |
+| around september | the 7.x baikal kernel "c'est de la merde d'ia" (is ai shit) |
+| around october | no baikal kernel "tant que je n'ai pas une source kernel baikal sans la merde de rmux" (as long as i dont have a baikal kernel source without rmux's shit) |
+| november 2 | "For Baikal, I haven't moved past kernel 5.4.x yet" |
+| november 22 | use "le bzImage 7.x baikal de merde de rmux pour le moment" (rmux's shitty 7.x baikal bzImage for now) |
+
+### around august
+
+someone on a baikal pro asked which kernel to use. their internal drive kept freezing, so they had moved to an external one. saya:
+
+> For Baikal on PS4, it is recommended to use an external device... even though the solution for internal Baikal support will come via a future initramfs.
+> My Baikal bzImages only work properly with a Linux distribution using Mesa version 25.x (at most); I will release Baikal 7.x bzImages as soon as I have clarified a few points.
+
+![initramfs](docs/kheops-yt-baikal-initramfs.png)
+
+no baikal 7.x bzImage came out. this tree already runs the internal drive on baikal.
+
+### around september
+
+someone asked him for a 7.0 bzImage for baikal. saya:
+
+> je n'ai encore porté les patchs ps4 vers 7.x comme je le voudrais...aussi bien en aeolia belize qu'en baikal, il y a des bzImages en 7.x qui circulent, je ne les valide pas.
+
+(i havent ported the ps4 patches to 7.x the way i want yet... on aeolia belize and on baikal. there are 7.x bzImages going around, i dont validate them.)
+
+the same person then said his baikal kernel often freezes on usb ethernet and gets no wifi. saya said he would look at it when he has the time and energy, and that his 5.4 baikal bzImages only work with mesa 25.x, not mesa 26. on november 2 he said that same 5.4 "wasn't originally my own work".
+
+![validate](docs/kheops-yt-baikal-validate.png)
+
+someone else said they run cachyos lite on baikal with kernel 7.0.8 and mesa 26. saya:
+
+> Je ne sais pas, le cachy os lite a sûrement un mesa de merde par rapport aux releases de qba pour cachyos (qui a utilisé le bon travail de vvsx87), et le kernel 7.x baikal que tu utilises, c'est de la merde d'ia.....
+
+(i dont know, cachy os lite surely has a shit mesa compared to qba's cachyos releases (who used vvsx87's good work), and the 7.x baikal kernel you use is ai shit.....)
+
+![ai shit](docs/kheops-yt-baikal-ia.png)
+
+"le bon travail de vvsx87". vvsx87's kernels are my tree with the name swapped, see the 7.2.3 "Flawless" section. and the 7.x baikal kernel is "ai shit" from the same guy who made his 7.4-rc1 "avec 2 IA , visual studio code et gemini".
+
+### around october
+
+someone asked him if 1080p at 100hz works on a baikal pro. saya asked about the monitor and if the distro has mesa 25 at most. the answer:
+
+> Yes 1080p @100Hz with Mesa 26 latest CachyOS Light with Kernel 7.08 for Baikal. All working fine so far.
+
+![100hz](docs/kheops-yt-baikal-100hz.png)
+
+7.0.8 is the version of my baikal branch, `baikal/7.0.8-Stable`.
+
+under one of his [youtube posts](https://www.youtube.com/post/UgkxzmXB1mq2pGHfi6sh0YVzQHz-s3DOAzUy) someone wrote "Wow but baikal". saya:
+
+> Je me suis concentré sur les ps4 fat/slim/pro belize.
+> Pour le baikal, il faudrait deja que j'utilise une source baikal en 6.6+, j'éviterai comme ça de faire un bzImage 5.4x baikal qui obligerait à utiliser une distribution linux avec un mesa 25 maximum
+> Tant que je n'ai pas une source kernel baikal sans la merde de rmux, je ne le ferai pas.
+
+(i focused on the ps4 fat/slim/pro belize. for baikal i would first need a baikal source on 6.6+, that way i avoid a 5.4x baikal bzImage that forces a distro with mesa 25 at most. as long as i dont have a baikal kernel source without rmux's shit, i wont do it.)
+
+![sans rmux](docs/kheops-yt-baikal-sans-rmux.png)
+
+so by his own words, there is no baikal kernel source on 6.6 or newer without my code in it. thats why there is no KHEOPS baikal kernel. a month later he sends people to that same kernel.
+
+### november 22
+
+someone asked for help with a black screen on a ps4 pro at 1080p 60hz. saya asked which distro and which bzImage. they answered baikal southbridge, kernel 5.4.99. saya:
+
+> tu dois vouloir charger une distribution linux avec un mesa plus haut que mesa 25, ou tu changes de distribution linux ou tu utilises le bzImage 7.x baikal de merde de rmux pour le moment
+
+(you must be loading a linux distro with a mesa newer than mesa 25. either you change distro or you use rmux's shitty 7.x baikal bzImage for now)
+
+![baikal de merde](docs/kheops-baikal-de-merde.png)
+
+they asked for a tutorial ("tuto stp"). saya answered "je t'ai déjà répondu, à toi de me répondre" (i already answered you, now its your turn to answer me). no tutorial, no link.
+
+so in three months it went from "i will release baikal 7.x" to "i dont validate them" to "ai shit" to "not without rmux's shit" to "use rmux's for now". KHEOPS still has no baikal kernel. for a baikal console with a current mesa, the only kernel saya can point to is mine.
+
 ## There is nothing to steal
 
 MSI_Ins_Dir says we are "stealing our code and our work". on october 25 saya wrote "the more we release, the more he will want to steal data and claim it as his own". on november 12 he wrote this:
@@ -345,6 +502,6 @@ so by his own words, everything KHEOPS released is "just 6.15.4 crashniels with 
 **there is nothing to steal.** 😭
 
 - KHEOPS never published a single patch or a line of their shitty kernels. not on github, not on gitlab, not anywhere
-- the binaries are crashniels public tree plus public patches. the only changes of their own are 3 small edits in the hdmi bridge, and this tree does not use a fixed mode list at all. it reads the edid from your tv
+- the 6.15.4 binaries are crashniels public tree plus public patches, with 3 small edits in the hdmi bridge. the 7.4-rc1 binary adds my clock driver and my bridge fixes on top. this tree does not use a fixed mode list at all. it reads the edid from your tv
 - what this tree has, KHEOPS does not: hardware video, edid, baikal
 - this tree is public. every commit has my name on it, or my teams

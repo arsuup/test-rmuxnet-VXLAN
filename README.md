@@ -59,7 +59,24 @@ the loader picks the cmdline for your southbridge. if you want your own put it i
 
 `--option 1` builds, `--option 2` fetches firmware, `--option 3` does both. clang only. `./build.sh --help` shows the profiles. output is `out/bzImage`.
 
+Kernel config can be customized for local builds by adding overrides to `configs/override.cfg`. Example:
+
+```sh
+cat >configs/override.cfg <<END
+enable CONFIG_KERNEL_BZIP2
+disable CONFIG_KERNEL_ZSTD
+set-val CONFIG_HZ 500
+set-str CONFIG_ZRAM_DEF_COMP lz4
+END
+
+./build.sh --option 1
+```
+
 if you want to contribute fork it and open a merge request. dont base a kernel on this one, dump it into a .patch repo and call it your own work.
+
+if you only want to rename it or slop it up, dont fork it. clone it locally and keep it on your machine. we dont need more copies of this all over the internet.
+
+there is no need for a public fork when it clearly shows you are doing nothing, just renaming it and adding random bullshit. its retarded.
 
 ## Showcase
 
@@ -81,7 +98,7 @@ usb, ethernet, wifi and bluetooth:
 
 ## About KHEOPS
 
-people keep saying i stole their code. i wrote down whats really inside their kernels, what they said themselves, and the kernels that went around with my name swapped out. its all in [KHEOPS.md](KHEOPS.md).
+people keep saying i stole their code. i wrote down whats really inside their kernels, what they said themselves, and the kernels that went around with my name swapped out. its all in [KHEOPS.md](KHEOPS.md). the other forks and renames are in [FORKS.md](FORKS.md).
 
 ## Credits
 

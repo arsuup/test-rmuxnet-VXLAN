@@ -5492,7 +5492,7 @@ static void gfx_v7_0_gpu_early_init(struct amdgpu_device *adev)
 		adev->gfx.config.max_tile_pipes = 8; // Verified
 		adev->gfx.config.max_cu_per_sh = 10;
 		adev->gfx.config.max_sh_per_se = 1; // Verified
-		adev->gfx.config.max_backends_per_se = 2; // Probably OK?
+		adev->gfx.config.max_backends_per_se = 4;
 		adev->gfx.config.max_texture_channel_caches = 4; // ??
 		adev->gfx.config.max_gprs = 256;
 		adev->gfx.config.max_gs_threads = 32; // ??
@@ -5510,7 +5510,7 @@ static void gfx_v7_0_gpu_early_init(struct amdgpu_device *adev)
 		adev->gfx.config.max_tile_pipes = 8; // Verified
 		adev->gfx.config.max_cu_per_sh = 10;
 		adev->gfx.config.max_sh_per_se = 1; // Verified
-		adev->gfx.config.max_backends_per_se = 2; // Probably OK?
+		adev->gfx.config.max_backends_per_se = 4;
 		adev->gfx.config.max_texture_channel_caches = 8; // ??
 		adev->gfx.config.max_gprs = 256;
 		adev->gfx.config.max_gs_threads = 32; // ??
@@ -5619,7 +5619,8 @@ static void gfx_v7_0_gpu_early_init(struct amdgpu_device *adev)
 	 * GDDR5. Applying it on Gladius would clobber NUM_LOWER_PIPES /
 	 * ROW_SIZE from the live read above.
 	 */
-	if (adev->asic_type != CHIP_GLADIUS) {
+	if (adev->asic_type != CHIP_GLADIUS &&
+	    adev->asic_type != CHIP_LIVERPOOL) {
 		gb_addr_config &= ~GB_ADDR_CONFIG__ROW_SIZE_MASK;
 		switch (adev->gfx.config.mem_row_size_in_kb) {
 		case 1:

@@ -22,6 +22,10 @@
 #define PSTATE_MAXVAL_MASK		GENMASK_ULL(6, 4)
 #define PSTATE_CURLIMIT_MASK		GENMASK_ULL(2, 0)
 
+static bool enable = true;
+module_param(enable, bool, 0444);
+MODULE_PARM_DESC(enable, "Enables the ps4-cpufreq driver, which can cause some issues on some programs. I only noticed some emulators hate it. By default this is opt-out, because of Pro users.");
+
 static struct cpufreq_frequency_table ps4_freq_table[PS4_NUM_PSTATES + 1];
 
 static unsigned int pstate_to_khz(u64 pstate_def)
@@ -132,6 +136,9 @@ static int __init ps4_cpufreq_build_table(void)
 static int __init ps4_cpufreq_init(void)
 {
 	int n;
+
+	if (!enable)
+		return -ENODEV;
 
 	if (boot_cpu_data.x86_vendor != X86_VENDOR_AMD)
 		return -ENODEV;
