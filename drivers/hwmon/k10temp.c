@@ -323,8 +323,7 @@ static umode_t k10temp_is_visible(const void *drvdata,
 				return 0;
 			break;
 		case hwmon_temp_label:
-			/* Show temperature labels only on Zen CPUs */
-			if (!data->is_zen || !HAVE_TEMP(data, channel))
+			if (!HAVE_TEMP(data, channel))
 				return 0;
 			break;
 		default:
