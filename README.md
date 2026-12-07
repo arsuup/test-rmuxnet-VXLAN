@@ -17,7 +17,7 @@ before this every southbridge had its own kernel and baikal was never really fix
 - samu hardware crypto (aes xts for the internal hdd) and the hardware random number generator
 - real time clock, the time comes from the console itself, no network needed
 - tsc calibrated against the southbridge timer, high res timers on baikal
-
+- uas on Baikal is fixed now, USB is better now
 tested on aeolia, baikal slim, baikal pro, belize fat, belize slim and belize pro.
 
 ## Known issues
@@ -28,7 +28,6 @@ tested on aeolia, baikal slim, baikal pro, belize fat, belize slim and belize pr
 - the gpu clock stays at its top speed, it does not clock down when idle
 - aeolia ethernet can keep one cpu core busy, fix is in progress
 - consoles with a dead rtc battery get no time at boot, ntp sets it
-- usb 3 drives on baikal run without uas for now, will be fixed
 - one belize pro with a 4k tv shows a green picture and no 4k modes, will be fixed
 - dp link training errors in dmesg are harmless, display works
 
