@@ -29,8 +29,15 @@
 #include <asm/pci-direct.h>
 #include <asm/ps4.h>
 
+enum ps4_southbridge {
+	PS4_SB_AEOLIA,
+	PS4_SB_BELIZE,
+	PS4_SB_BAIKAL,
+};
+
 static bool is_ps4;
 static bool is_baikal;
+static enum ps4_southbridge southbridge;
 bool ps4sb_initialized;
 
 /*
@@ -76,6 +83,19 @@ bool ps4_is_baikal(void)
 }
 EXPORT_SYMBOL_GPL(ps4_is_baikal);
 
+const char *ps4_southbridge_name(void)
+{
+	switch (southbridge) {
+	case PS4_SB_BAIKAL:
+		return "Baikal";
+	case PS4_SB_BELIZE:
+		return "Belize";
+	default:
+		return "Aeolia";
+	}
+}
+EXPORT_SYMBOL_GPL(ps4_southbridge_name);
+
 static void ps4_emergency_restart(void)
 {
 	ps4sb_icc_reboot();
@@ -86,12 +106,26 @@ static void ps4_emergency_restart(void)
  */
 void __init x86_ps4_early_setup(void)
 {
+	u16 southbridge_id;
+
 	pr_info("x86_ps4_early_setup: PS4 early setup\n");
 	is_ps4 = true;
-	is_baikal = read_pci_config_16(0, 0x14, 4, PCI_DEVICE_ID) ==
-		    PCI_DEVICE_ID_SONY_BAIKAL_PCIE;
+	southbridge_id = read_pci_config_16(0, 0x14, 4, PCI_DEVICE_ID);
+	switch (southbridge_id) {
+	case PCI_DEVICE_ID_SONY_BAIKAL_PCIE:
+		southbridge = PS4_SB_BAIKAL;
+		break;
+	case PCI_DEVICE_ID_SONY_BELIZE_PCIE:
+		southbridge = PS4_SB_BELIZE;
+		break;
+	default:
+		southbridge = PS4_SB_AEOLIA;
+		break;
+	}
+	is_baikal = southbridge == PS4_SB_BAIKAL;
 	pr_info("x86_ps4_early_setup: southbridge %s\n",
-		is_baikal ? "Baikal" : "Aeolia or Belize");
+		southbridge == PS4_SB_BAIKAL ? "Baikal" :
+		southbridge == PS4_SB_BELIZE ? "Belize" : "Aeolia");
 	x86_platform.calibrate_tsc = ps4_calibrate_tsc;
 	x86_platform.get_wallclock = dummy_get_wallclock;
 	x86_platform.set_wallclock = dummy_set_wallclock;

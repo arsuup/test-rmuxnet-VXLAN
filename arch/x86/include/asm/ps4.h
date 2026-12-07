@@ -56,6 +56,7 @@ extern int ps4sb_status(void);
 extern int ps4sb_assign_irqs(struct pci_dev *dev, int nvec);
 extern void ps4sb_free_irqs(unsigned int virq, unsigned int nr_irqs);
 extern bool ps4_is_baikal(void);
+extern const char *ps4_southbridge_name(void);
 extern int baikal_assign_irqs(struct pci_dev *dev, int nvec);
 extern void baikal_free_irqs(unsigned int virq, unsigned int nr_irqs);
 extern void ps4sb_icc_reboot(void);
@@ -72,6 +73,10 @@ extern int ps4sb_icc_notifier_unregister(struct notifier_block *nb);
 
 typedef void (*ps4sb_icc_event_fn)(void *ctx, u16 minor, const u8 *data,
 				   u16 length);
+static inline const char *ps4_southbridge_name(void)
+{
+	return "";
+}
 static inline int ps4sb_assign_irqs(struct pci_dev *dev, int nvec)
 {
 	return -ENODEV;
