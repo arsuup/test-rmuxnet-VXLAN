@@ -276,18 +276,34 @@ static ssize_t ps4_sflash_baikal_read_block(struct ps4_sflash_dev *dev,
 					    u32 flash_addr, u8 *out_buf,
 					    size_t flash_len)
 {
-	size_t i;
-	int ret;
+	size_t done = 0;
+	int ret = 0;
 
 	ret = ps4_sflash_baikal_claim(dev);
 	if (ret)
 		return ret;
 
-	for (i = 0; i < flash_len; i++) {
+	while (done < flash_len) {
+		size_t chunk = flash_len - done;
+		size_t i;
+
+		if (chunk > PS4_SFLASH_BK_RX_MAX)
+			chunk = PS4_SFLASH_BK_RX_MAX;
+
 		ret = ps4_sflash_baikal_xfer(dev, PS4_SFLASH_BK_OP_READ4B,
-					     flash_addr + i, 4, &out_buf[i], 1);
+					     flash_addr + done, 4,
+					     out_buf + done, chunk);
 		if (ret)
 			break;
+
+		for (i = 0; i < chunk / 2; i++) {
+			u8 tmp = out_buf[done + i];
+
+			out_buf[done + i] = out_buf[done + chunk - 1 - i];
+			out_buf[done + chunk - 1 - i] = tmp;
+		}
+
+		done += chunk;
 		cond_resched();
 	}
 
