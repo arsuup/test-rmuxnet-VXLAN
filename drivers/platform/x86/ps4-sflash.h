@@ -51,6 +51,8 @@
 #define PS4_SFLASH_BK_OP_READ4B     0x13
 #define PS4_SFLASH_BK_OP_RDID       0x9f
 
+#define PS4_SFLASH_BK_RX_MAX        2
+
 #define PS4_SFLASH_IOC_MAGIC        'S'
 #define PS4_SFLASH_IOC_GET_SIZE     _IOR(PS4_SFLASH_IOC_MAGIC, 1, __u32)
 #define PS4_SFLASH_IOC_GET_JEDEC    _IOR(PS4_SFLASH_IOC_MAGIC, 2, __u32)
