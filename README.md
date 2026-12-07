@@ -1,6 +1,6 @@
 # Strawberry PS4 Linux
 
-one kernel for every ps4. aeolia, belize and baikal. fat, slim and pro. linux 7.3.3.
+one kernel for every ps4. aeolia, belize and baikal. fat, slim and pro. linux 7.3.8.
 
 before this every southbridge had its own kernel and baikal was never really fixed, almost 6 years. this tree checks the southbridge at boot and runs the right paths for it. so its just one bzImage for all of them.
 
@@ -42,7 +42,7 @@ tested on aeolia, baikal slim, baikal pro, belize fat, belize slim and belize pr
 you need the loader and an initramfs:
 
 - loader: [ps4-linux-loader](https://github.com/ps4-linux/ps4-linux-loader)
-- initramfs: [initramfs-ps4 by GattoDev](https://github.com/GattoDev-debug/initramfs-ps4/releases/latest)
+- initramfs: [thebe-Initramfs] by GattoDev(https://gitlab.com/vanillitefroyo/thebe-initramfs)
 
 put `bzImage` and `initramfs.cpio.gz` on a fat32 usb and send the loader payload.
 
@@ -88,7 +88,7 @@ streaming the ps4 desktop with moonlight, 1080p 60fps h264 from the hardware enc
 
 ![moonlight](docs/moonlight.png)
 
-desktop and vulkan on 7.3.3, vulkaninfo shows radv on liverpool:
+desktop and vulkan on 7.3.8, vulkaninfo shows radv on liverpool:
 
 [![desktop and vulkan](docs/desktop-vulkan.jpg)](docs/desktop-vulkan.mp4)
 
@@ -125,7 +125,7 @@ people keep saying i stole their code. i wrote down whats really inside their ke
 
 ### Initramfs and guide
 
-- GattoDev, [initramfs-ps4](https://github.com/GattoDev-debug/initramfs-ps4) (based on better-initramfs)
+- GattoDev, [thebe-Initramfs](https://gitlab.com/vanillitefroyo/thebe-initramfs) (based on better-initramfs)
 - DionKill, [ps4 linux setup guide](https://dionkill.github.io/ps4-linux-tutorial/)
 
 ### Team
