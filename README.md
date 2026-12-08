@@ -125,7 +125,7 @@ people keep saying i stole their code. i wrote down whats really inside their ke
 
 ### Initramfs and guide
 
-- GattoDev, [thebe-Initramfs](https://gitlab.com/vanillitefroyo/thebe-initramfs) (based on better-initramfs)
+- GattoDev, [thebe-Initramfs](https://gitlab.com/vanillitefroyo/thebe-initramfs)
 - DionKill, [ps4 linux setup guide](https://dionkill.github.io/ps4-linux-tutorial/)
 
 ### Team
