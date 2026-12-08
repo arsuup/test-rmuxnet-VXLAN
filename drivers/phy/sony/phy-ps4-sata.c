@@ -324,7 +324,7 @@ static int belize_sata_phy_init(struct ps4_sata_phy *p)
 	ps4_sata_phy_boot_info(p, &byte, &revision);
 	trace = belize_trace_length(byte);
 
-	fsleep(1000);
+	fsleep(1000000);
 
 	belize_phy_rmw(p, 0x81, 0xffffff00, 0x1);
 
@@ -385,7 +385,7 @@ static int belize_sata_phy_init(struct ps4_sata_phy *p)
 	belize_vnd_rmw(p, 0x4, 0x88ffffff, sata0 ? 0x30000000 : 0x73000000);
 	ioread32(p->mmio + BELIZE_VND_DATA);
 
-	fsleep(10000);
+	fsleep(1000000);
 
 	iowrite32(0xf9, p->mmio + BELIZE_PHY_SEL);
 	v = ioread32(p->mmio + BELIZE_PHY_DATA);
