@@ -152,13 +152,9 @@ static int xhci_aeolia_probe_one(struct pci_dev *dev, int index)
 	if (retval)
 		goto put_usb3_hcd;
 
-	if (!xhci_aeolia_is_baikal(dev)) {
-		struct usb_hcd *usb3_hcd = xhci_get_usb3_hcd(xhci);
-
-		if (usb3_hcd && GET_MAX_PSA_SIZE(xhci->hcc_params) >= 4 &&
-		    !(xhci->quirks & XHCI_BROKEN_STREAMS))
-			usb3_hcd->can_do_streams = 1;
-	}
+	if (GET_MAX_PSA_SIZE(xhci->hcc_params) >= 4 &&
+	    !(xhci->quirks & XHCI_BROKEN_STREAMS))
+		xhci->shared_hcd->can_do_streams = 1;
 
 	retval = usb_add_hcd(xhci->shared_hcd, irq, IRQF_SHARED);
 	if (retval)
