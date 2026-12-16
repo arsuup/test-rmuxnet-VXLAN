@@ -396,5 +396,7 @@ static inline void pci_pm_stop_all(struct pci_dev *dev)
 
 int baikal_is_compatible_device(struct pci_dev *dev);
 int baikal_sata_phy_init(struct pci_dev *pdev, void __iomem *ahci_mmio);
+int ps4sb_baikal_usb_phy_init(struct pci_dev *dev, void __iomem *xbar, int inst);
+void ps4sb_baikal_usb_post_reset(void __iomem *xbar, int inst);
 
 #endif

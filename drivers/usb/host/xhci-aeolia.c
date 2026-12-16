@@ -32,6 +32,7 @@ struct aeolia_xhci {
 };
 
 static int xhci_aeolia_setup(struct usb_hcd *hcd);
+static bool xhci_aeolia_is_baikal(struct pci_dev *dev);
 
 static const struct xhci_driver_overrides xhci_aeolia_overrides __initconst = {
 	.extra_priv_size = sizeof(struct xhci_hcd),
@@ -55,9 +56,15 @@ static void xhci_aeolia_quirks(struct device *dev, struct xhci_hcd *xhci)
 /* called during probe() after chip reset completes */
 static int xhci_aeolia_setup(struct usb_hcd *hcd)
 {
-	hcd_to_xhci(hcd)->imod_interval = 40000;
+	struct pci_dev *pdev = to_pci_dev(hcd->self.controller);
+	int retval;
 
-	return xhci_gen_setup(hcd, xhci_aeolia_quirks);
+	hcd_to_xhci(hcd)->imod_interval = 40000;
+	retval = xhci_gen_setup(hcd, xhci_aeolia_quirks);
+	if (!retval && usb_hcd_is_primary_hcd(hcd) && xhci_aeolia_is_baikal(pdev))
+		ps4sb_baikal_usb_post_reset(hcd->regs,
+			hcd->rsrc_start == pci_resource_start(pdev, 0) ? 0 : 1);
+	return retval;
 }
 
 static bool xhci_aeolia_is_baikal(struct pci_dev *dev)
@@ -120,6 +127,14 @@ static int xhci_aeolia_probe_one(struct pci_dev *dev, int index)
 		dev_dbg(&dev->dev, "error mapping memory\n");
 		retval = -EFAULT;
 		goto release_mem_region;
+	}
+
+	if (xhci_aeolia_is_baikal(dev)) {
+		retval = ps4sb_baikal_usb_phy_init(dev, hcd->regs, index ? 1 : 0);
+		if (retval) {
+			dev_err(&dev->dev, "Baikal USB PHY init failed: %d\n", retval);
+			goto unmap_registers;
+		}
 	}
 
 	device_wakeup_enable(hcd->self.controller);
