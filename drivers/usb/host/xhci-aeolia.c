@@ -12,6 +12,7 @@
 #include <linux/slab.h>
 #include <linux/module.h>
 #include <linux/acpi.h>
+#include <linux/io.h>
 #include <linux/delay.h>
 #include <asm/ps4.h>
 #include "xhci-aeolia.h"
@@ -24,6 +25,11 @@ static const char hcd_name[] = "xhci_aeolia";
 static struct hc_driver __read_mostly xhci_aeolia_hc_driver;
 
 #define NR_DEVICES 3
+#define BELIZE_USB_BOOT_PAGE_PHYS 0x9b000
+#define BELIZE_USB_BOOT_PAGE_SIZE 0x1000
+#define BELIZE_USB_BOOT_REVISION 0x6e0
+#define BELIZE2_REV_MASK 0xff0000
+#define BELIZE2_REV 0x40000
 
 struct aeolia_xhci {
 	struct ata_host *host;
@@ -70,6 +76,22 @@ static int xhci_aeolia_setup(struct usb_hcd *hcd)
 static bool xhci_aeolia_is_baikal(struct pci_dev *dev)
 {
 	return dev->device == PCI_DEVICE_ID_SONY_BAIKAL_XHCI;
+}
+
+static bool xhci_aeolia_is_belize2(struct pci_dev *dev)
+{
+	void *page;
+	u32 rev;
+
+	if (dev->device != PCI_DEVICE_ID_SONY_BELIZE_XHCI)
+		return false;
+	page = memremap(BELIZE_USB_BOOT_PAGE_PHYS, BELIZE_USB_BOOT_PAGE_SIZE,
+			MEMREMAP_WB);
+	if (!page)
+		return false;
+	rev = *(u32 *)(page + BELIZE_USB_BOOT_REVISION);
+	memunmap(page);
+	return (rev & BELIZE2_REV_MASK) == BELIZE2_REV;
 }
 
 static bool xhci_aeolia_has_middle_host(struct pci_dev *dev)
@@ -151,6 +173,11 @@ static int xhci_aeolia_probe_one(struct pci_dev *dev, int index)
 	retval = usb_add_hcd(hcd, irq, IRQF_SHARED);
 	if (retval)
 		goto put_usb3_hcd;
+
+	if (xhci_aeolia_is_belize2(dev)) {
+		xhci->hcc_params &= ~HCC_MAX_PSA;
+		xhci->hcc_params |= FIELD_PREP(HCC_MAX_PSA, 1);
+	}
 
 	if (GET_MAX_PSA_SIZE(xhci->hcc_params) >= 4 &&
 	    !(xhci->quirks & XHCI_BROKEN_STREAMS))
